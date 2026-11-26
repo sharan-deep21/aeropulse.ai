@@ -239,9 +239,10 @@ export default function App() {
         flowColor="#d4d4d8"
         orbRadiusPx={blueprint ? 110 : 155}
         numLatitudeLines={blueprint ? 0 : 12}
-        numFlowLines={blueprint ? 26 : 48}
+        numFlowLines={blueprint ? 26 : 52}
         particlesPerLine={4}
-        floatSpeed={isLoading ? 2.1 : isTyping ? 1.55 : 1.0}
+        attractRadius={150}
+        floatSpeed={isLoading ? 2.1 : isTyping ? 1.55 : 1.05}
         orbRotationSpeed={isLoading ? 0.34 : isTyping ? 0.22 : 0.14}
         showCenterField={!blueprint}
       />

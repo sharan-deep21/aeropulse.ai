@@ -1,17 +1,14 @@
 import React, { useRef, useEffect, useCallback, useMemo } from 'react';
 
 /**
- * GlobeOrb3D — Kinetic 3D Urban Telemetry Globe & Particle Shader Sphere
+ * GlobeOrb3D — Kinetic Interactive 3D Particle Formation Sphere
  * Features:
- * - 1,400 Fibonacci-distributed surface particles in pure monochrome contrast
+ * - 1,600 Fibonacci-distributed monochrome particles with smooth morph targets
+ * - Cursor-reactive Vortex Lens & Morphing Ribbons: moving the pointer across the orb
+ *   transforms the spherical lattice into swirling spiral orbital streams, draws luminous
+ *   synapse filaments connecting nearby excited particles, and leaves velocity ripples
  * - Great-circle atmospheric arcs connecting global air-quality hubs with photon packets
- * - Interactive pointer-drag rotation with inertia and click shockwave ripple
- * - Multi-state procedural particle choreography:
- *   * `idle`: Steady telemetry rotation + hotspot radar rings
- *   * `typing`: Acoustic latitude harmonic waves ripple through all particles
- *   * `shifting`: Smooth camera spin + spherical horizon echo pulse
- *   * `scanning` | `modeling` | `purifying` | `quantifying` | `synthesizing`:
- *     Meridian scanner beams, inclined orbital particle gyros, and laminar breathing waves
+ * - Interactive drag-to-rotate with inertia, click shockwave ripples, and agent stages
  */
 
 const CITY_NODES = [
@@ -85,9 +82,25 @@ export default function GlobeOrb3D({
     startRotX: 0,
     moved: false,
   });
+
+  // Live hover pointer tracking for cursor-driven particle vortex formation & filaments
+  const hoverRef = useRef({
+    inside: false,
+    x: 0,
+    y: 0,
+    smoothX: 0,
+    smoothY: 0,
+    vx: 0,
+    vy: 0,
+    blend: 0,
+    targetBlend: 0,
+    lastWakeAt: 0,
+  });
+
   const animRef = useRef(0);
   const timeRef = useRef(0);
   const pulseWavesRef = useRef([]);
+  const cursorRipplesRef = useRef([]);
 
   const stateRef = useRef({
     isTyping,
@@ -109,9 +122,9 @@ export default function GlobeOrb3D({
     isInteractive,
   };
 
-  // Precompute 1,400 Fibonacci sphere coordinates + orbital ring coordinates
+  // Precompute Fibonacci surface lattice + secondary helical ribbon target angles + gyro rings
   const geometry = useMemo(() => {
-    const numDots = size <= 40 ? 220 : 1400;
+    const numDots = size <= 40 ? 220 : 1600;
     const goldenRatio = (1 + Math.sqrt(5)) / 2;
     const dots = [];
     for (let i = 0; i < numDots; i += 1) {
@@ -123,20 +136,19 @@ export default function GlobeOrb3D({
         Math.sin(theta) * Math.sin(phi),
         phi,
         theta % (Math.PI * 2),
+        (i % 7) / 7, // stream group index for helical hover morphing
       ]);
     }
 
-    const orbitCount = size <= 40 ? 24 : 96;
+    const orbitCount = size <= 40 ? 24 : 112;
     const orbitDots = [];
     for (let i = 0; i < orbitCount; i += 1) {
-      const ang = (i / orbitCount) * Math.PI * 2;
-      orbitDots.push(ang);
+      orbitDots.push((i / orbitCount) * Math.PI * 2);
     }
 
     return { dots, orbitDots };
   }, [size <= 40]);
 
-  // Trigger pulse ripple on lifestyle/city switch or thinking stage transitions
   useEffect(() => {
     if (isShifting || thinkingStage) {
       pulseWavesRef.current.push({ radius: 0.72, alpha: 0.9 });
@@ -163,6 +175,7 @@ export default function GlobeOrb3D({
       selectedCity: cityStr,
       aqi: currentAqi,
       size: curSize,
+      isInteractive: interactive,
     } = stateRef.current;
 
     const isMicro = curSize <= 48;
@@ -180,90 +193,158 @@ export default function GlobeOrb3D({
     const radius = Math.min(w, h) * (isMicro ? 0.39 : 0.36);
     const fov = 560;
 
-    // Velocity profile per interaction state
-    let rotSpeed = 0.0022;
-    if (typing) rotSpeed = 0.0075;
-    if (shifting) rotSpeed = 0.016;
-    if (stage) {
-      rotSpeed = stage === 'synthesizing' ? 0.014 : 0.0095;
-    }
+    // Smoothly interpolate hover lens state and cursor position
+    const hover = hoverRef.current;
+    hover.blend += (hover.targetBlend - hover.blend) * 0.085;
+    if (!hover.inside && hover.blend < 0.01) hover.blend = 0;
+    hover.smoothX += (hover.x - hover.smoothX) * 0.18;
+    hover.smoothY += (hover.y - hover.smoothY) * 0.18;
 
-    if (!dragRef.current.active) {
+    const hoverActive = !isMicro && interactive && hover.blend > 0.01;
+    const hb = hover.blend;
+
+    // Subtle pointer-follow magnetic tilt when cursor is inside the orb
+    if (!dragRef.current.active && !isMicro && interactive && hover.inside) {
+      const normX = (hover.smoothX - cx) / Math.max(1, radius);
+      const normY = (hover.smoothY - cy) / Math.max(1, radius);
+      rotXRef.current += (0.28 - normY * 0.36 - rotXRef.current) * 0.06;
+      rotYRef.current += 0.0048 + normX * 0.009;
+    } else if (!dragRef.current.active) {
+      let rotSpeed = 0.0022;
+      if (typing) rotSpeed = 0.0075;
+      if (shifting) rotSpeed = 0.016;
+      if (stage) rotSpeed = stage === 'synthesizing' ? 0.014 : 0.0095;
       rotYRef.current += rotSpeed;
+      rotXRef.current += (0.28 - rotXRef.current) * 0.03;
     }
 
-    timeRef.current += stage ? 0.028 : typing ? 0.022 : 0.016;
+    timeRef.current += stage || hb > 0.2 ? 0.03 : typing ? 0.022 : 0.016;
     const t = timeRef.current;
 
     ctx.clearRect(0, 0, w, h);
 
-    // Subtle monochrome atmospheric halo
-    const haloGrad = ctx.createRadialGradient(cx, cy, radius * 0.6, cx, cy, radius * 1.48);
-    haloGrad.addColorStop(0, stage ? 'rgba(255, 255, 255, 0.09)' : 'rgba(255, 255, 255, 0.055)');
-    haloGrad.addColorStop(0.55, 'rgba(255, 255, 255, 0.015)');
+    // Subtle atmospheric obsidian-white halo (brightens delicately under cursor interaction)
+    const haloGrad = ctx.createRadialGradient(
+      hoverActive ? hover.smoothX : cx,
+      hoverActive ? hover.smoothY : cy,
+      radius * 0.25,
+      cx,
+      cy,
+      radius * (1.46 + hb * 0.14)
+    );
+    haloGrad.addColorStop(0, `rgba(255, 255, 255, ${(stage || hb > 0.1 ? 0.11 : 0.055).toFixed(3)})`);
+    haloGrad.addColorStop(0.55, 'rgba(255, 255, 255, 0.016)');
     haloGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
     ctx.fillStyle = haloGrad;
     ctx.fillRect(0, 0, w, h);
 
-    // Crisp outer horizon ring
+    // Crisp outer horizon ring (expands gently during hover morph)
     ctx.beginPath();
-    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-    ctx.strokeStyle = stage ? 'rgba(255, 255, 255, 0.16)' : 'rgba(255, 255, 255, 0.08)';
+    ctx.arc(cx, cy, radius * (1 + hb * 0.045), 0, Math.PI * 2);
+    ctx.strokeStyle = `rgba(255, 255, 255, ${(stage ? 0.16 : 0.08 + hb * 0.1).toFixed(3)})`;
     ctx.lineWidth = isMicro ? 0.6 : 1;
     ctx.stroke();
 
     const ry = rotYRef.current;
     const rx = rotXRef.current;
-
-    // Radar scan angle for scanning / synthesizing states
     const radarAngle = (t * 2.1) % (Math.PI * 2);
 
-    // Draw 1,400 kinetic Fibonacci surface particles
+    const influenceR = radius * 0.68;
+    const excitedParticles = [];
+
+    // Draw 1,600 kinetic particles with Fibonacci <-> Swirling Helical Vortex formation morph
     const { dots, orbitDots } = geometry;
     for (let i = 0; i < dots.length; i += 1) {
-      const [dx0, dy0, dz0, phi, theta] = dots[i];
+      const [dx0, dy0, dz0, phi, theta, streamGroup] = dots[i];
 
-      // State-specific radial particle wave modulation
       let radialScale = 1.0;
       let shimmerBoost = 0.0;
+      let px = dx0;
+      let py = dy0;
+      let pz = dz0;
+
+      // Hover morph: morph spherical lattice smoothly into twisted helical streams & expanding waves
+      if (hoverActive) {
+        const twist = phi * 3.2 - t * 2.1 + streamGroup * Math.PI * 2;
+        const ribbonWave = Math.sin(twist) * 0.11 * hb;
+        const vortexSpin = theta + t * 0.65 * hb + Math.cos(phi * 4.0 - t * 2.4) * 0.38 * hb;
+        const morphedPhi = phi + Math.sin(theta * 3.0 + t * 1.9) * 0.16 * hb;
+
+        const mx = Math.cos(vortexSpin) * Math.sin(morphedPhi);
+        const my = Math.cos(morphedPhi);
+        const mz = Math.sin(vortexSpin) * Math.sin(morphedPhi);
+
+        px = dx0 + (mx - dx0) * hb;
+        py = dy0 + (my - dy0) * hb;
+        pz = dz0 + (mz - dz0) * hb;
+        radialScale += ribbonWave + 0.03 * hb;
+        shimmerBoost += 0.12 * hb;
+      }
 
       if (typing) {
-        // Acoustic latitude ripple moving equator -> poles
         radialScale += 0.045 * Math.sin(phi * 8.0 - t * 6.5);
-        shimmerBoost = 0.16;
+        shimmerBoost += 0.16;
       } else if (stage === 'purifying') {
-        // Calm laminar inhalation/exhalation breathing
         radialScale += 0.06 * Math.sin(t * 2.6 + phi * 2.0);
-        shimmerBoost = 0.2;
+        shimmerBoost += 0.2;
       } else if (stage === 'quantifying') {
-        // Meridian standing harmonic waves
         radialScale += 0.055 * Math.sin(theta * 5.0 + t * 4.5) * Math.sin(phi);
-        shimmerBoost = 0.18;
+        shimmerBoost += 0.18;
       } else if (stage === 'synthesizing' || shifting) {
         radialScale += 0.04 * Math.cos(phi * 6.0 + t * 5.0);
-        shimmerBoost = 0.22;
+        shimmerBoost += 0.22;
       } else if (stage === 'scanning') {
         let angDiff = Math.abs(theta - radarAngle);
         if (angDiff > Math.PI) angDiff = Math.PI * 2 - angDiff;
         if (angDiff < 0.35) {
           const beam = 1 - angDiff / 0.35;
           radialScale += 0.045 * beam;
-          shimmerBoost = 0.55 * beam;
+          shimmerBoost += 0.55 * beam;
         }
       }
 
       const r = radius * radialScale;
-      let [x, y, z] = [dx0 * r, dy0 * r, dz0 * r];
+      let [x, y, z] = [px * r, py * r, pz * r];
       [x, y, z] = rotateX(x, y, z, rx);
       [x, y, z] = rotateY(x, y, z, ry);
 
-      // Cull deepest rear hemisphere slightly for clean transparency contrast
       if (z > radius * 0.22) continue;
 
-      const [sx, sy] = project(x, y, z, cx, cy, fov);
+      let [sx, sy] = project(x, y, z, cx, cy, fov);
       const frontness = Math.max(0.08, 1 - (z + radius) / (2 * radius));
-      const alpha = Math.min(1, frontness * 0.86 + shimmerBoost);
-      const dotSize = (isMicro ? 0.65 : 0.95) + frontness * (isMicro ? 0.55 : 0.9) + shimmerBoost * 0.7;
+      let extraSize = 0;
+
+      // Localized Magnetic Cursor Vortex Lens & Particle Bloom
+      if (hoverActive && z < radius * 0.06) {
+        const dxCursor = sx - hover.smoothX;
+        const dyCursor = sy - hover.smoothY;
+        const dist = Math.hypot(dxCursor, dyCursor);
+
+        if (dist < influenceR) {
+          const falloff = Math.pow(1 - dist / influenceR, 1.55) * hb;
+          const invDist = dist > 0.5 ? 1 / dist : 0;
+          const radialPush = falloff * 18;
+          const swirlPush = falloff * 24;
+
+          // Displace outward radially + whirl tangentially around cursor tip
+          sx += (dxCursor * invDist) * radialPush - (dyCursor * invDist) * swirlPush;
+          sy += (dyCursor * invDist) * radialPush + (dxCursor * invDist) * swirlPush;
+
+          shimmerBoost += falloff * 0.65;
+          extraSize = falloff * 1.45;
+
+          if (falloff > 0.26 && excitedParticles.length < 28) {
+            excitedParticles.push([sx, sy, falloff]);
+          }
+        }
+      }
+
+      const alpha = Math.min(1, frontness * 0.84 + shimmerBoost);
+      const dotSize =
+        (isMicro ? 0.65 : 0.92) +
+        frontness * (isMicro ? 0.55 : 0.86) +
+        shimmerBoost * 0.55 +
+        extraSize;
 
       ctx.beginPath();
       ctx.arc(sx, sy, dotSize, 0, Math.PI * 2);
@@ -271,15 +352,52 @@ export default function GlobeOrb3D({
       ctx.fill();
     }
 
-    // Dual Counter-Rotating Inclined Gyroscopic Particle Rings (Visible during reasoning / hero)
+    // Draw Gossamer Synapse Constellation Filaments connecting cursor-excited particles
+    if (hoverActive && excitedParticles.length > 2) {
+      for (let a = 0; a < excitedParticles.length; a += 1) {
+        const [x1, y1, f1] = excitedParticles[a];
+        // Link to cursor center
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(hover.smoothX, hover.smoothY);
+        ctx.strokeStyle = `rgba(255, 255, 255, ${(0.18 * f1 * hb).toFixed(3)})`;
+        ctx.lineWidth = 0.7;
+        ctx.stroke();
+
+        // Link to neighboring excited particles
+        for (let b = a + 1; b < excitedParticles.length; b += 1) {
+          const [x2, y2, f2] = excitedParticles[b];
+          const pairDist = Math.hypot(x2 - x1, y2 - y1);
+          if (pairDist < 42) {
+            const pairAlpha = (1 - pairDist / 42) * Math.min(f1, f2) * 0.42 * hb;
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x2, y2);
+            ctx.strokeStyle = `rgba(255, 255, 255, ${pairAlpha.toFixed(3)})`;
+            ctx.lineWidth = 0.65;
+            ctx.stroke();
+          }
+        }
+      }
+
+      // Luminous Pointer Focus Lens inside the orb
+      ctx.beginPath();
+      ctx.arc(hover.smoothX, hover.smoothY, 10 + Math.sin(t * 4) * 2.5, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(255, 255, 255, ${(0.35 * hb).toFixed(3)})`;
+      ctx.lineWidth = 0.9;
+      ctx.stroke();
+    }
+
+    // Dual Counter-Rotating Inclined Gyroscopic Particle Rings (Expand dynamically on hover & thinking)
     if (!isMicro) {
-      const orbitTiltA = 0.42;
-      const orbitTiltB = -0.38;
-      const orbitR = radius * (stage === 'modeling' || stage === 'synthesizing' ? 1.24 : 1.15);
-      const orbitAlphaBase = stage ? 0.68 : 0.28;
+      const orbitTiltA = 0.42 + hb * 0.18 * Math.sin(t * 0.7);
+      const orbitTiltB = -0.38 - hb * 0.18 * Math.cos(t * 0.6);
+      const orbitR = radius * (stage || hb > 0.2 ? 1.18 + hb * 0.12 : 1.15);
+      const orbitAlphaBase = stage ? 0.68 : 0.26 + hb * 0.44;
+      const showSecondRing = Boolean(stage) || hb > 0.08;
 
       for (let k = 0; k < orbitDots.length; k += 1) {
-        const a1 = orbitDots[k] + t * (stage ? 0.75 : 0.32);
+        const a1 = orbitDots[k] + t * (stage || hb > 0.2 ? 0.85 : 0.32);
         const ox1 = Math.cos(a1) * orbitR;
         const oz1 = Math.sin(a1) * orbitR;
         const oy1 = oz1 * Math.sin(orbitTiltA);
@@ -288,12 +406,12 @@ export default function GlobeOrb3D({
         const front1 = Math.max(0.08, 1 - (rz1 + orbitR) / (2 * orbitR));
 
         ctx.beginPath();
-        ctx.arc(sx1, sy1, k % 6 === 0 ? 1.8 : 0.95, 0, Math.PI * 2);
+        ctx.arc(sx1, sy1, k % 6 === 0 ? 1.85 : 0.95, 0, Math.PI * 2);
         ctx.fillStyle = `rgba(255, 255, 255, ${(front1 * orbitAlphaBase).toFixed(2)})`;
         ctx.fill();
 
-        if (stage) {
-          const a2 = -orbitDots[k] + t * 0.55;
+        if (showSecondRing) {
+          const a2 = -orbitDots[k] + t * 0.62;
           const ox2 = Math.cos(a2) * (orbitR * 1.08);
           const oz2 = Math.sin(a2) * (orbitR * 1.08);
           const oy2 = oz2 * Math.sin(orbitTiltB);
@@ -302,8 +420,8 @@ export default function GlobeOrb3D({
           const front2 = Math.max(0.08, 1 - (rz2 + orbitR) / (2 * orbitR));
 
           ctx.beginPath();
-          ctx.arc(sx2, sy2, 0.9, 0, Math.PI * 2);
-          ctx.fillStyle = `rgba(228, 228, 231, ${(front2 * 0.48).toFixed(2)})`;
+          ctx.arc(sx2, sy2, 0.95, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(228, 228, 231, ${(front2 * (stage ? 0.48 : hb * 0.5)).toFixed(2)})`;
           ctx.fill();
         }
       }
@@ -331,7 +449,7 @@ export default function GlobeOrb3D({
         const midY = (y1 + y2) / 2;
         const midZ = (z1 + z2) / 2;
         const midLen = Math.hypot(midX, midY, midZ) || 1;
-        const arcHeight = radius * 1.26;
+        const arcHeight = radius * (1.26 + hb * 0.08);
         const [scx, scy] = project(
           (midX / midLen) * arcHeight,
           (midY / midLen) * arcHeight,
@@ -344,11 +462,11 @@ export default function GlobeOrb3D({
         ctx.beginPath();
         ctx.moveTo(sx1, sy1);
         ctx.quadraticCurveTo(scx, scy, sx2, sy2);
-        ctx.strokeStyle = stage ? 'rgba(255, 255, 255, 0.26)' : 'rgba(255, 255, 255, 0.14)';
+        ctx.strokeStyle =
+          stage || hb > 0.2 ? 'rgba(255, 255, 255, 0.26)' : 'rgba(255, 255, 255, 0.13)';
         ctx.lineWidth = 1;
         ctx.stroke();
 
-        // Traveling monochrome light packet along arc
         const packetT = (Math.sin(t * 1.35 + lat1 * 0.12) + 1) / 2;
         const tx =
           (1 - packetT) * (1 - packetT) * sx1 +
@@ -379,7 +497,6 @@ export default function GlobeOrb3D({
         const isSelected = cityLower.includes(node.match);
         const pulse = Math.sin(t * 2.4 + node.lat) * 0.5 + 0.5;
 
-        // Calibrated subtle semantic dot only for selected active city AQI state
         let beaconFill = '#ffffff';
         let ringColor = `rgba(255, 255, 255, ${0.22 + pulse * 0.2})`;
         if (isSelected) {
@@ -404,10 +521,9 @@ export default function GlobeOrb3D({
         ctx.fillStyle = beaconFill;
         ctx.fill();
 
-        // Only draw crisp non-overlapping labels on hero/large spheres (never on compact 92px orbs)
         if (curSize >= 180) {
           const tooClose = placedLabels.some(
-            ([px, py]) => Math.abs(px - sx) < 62 && Math.abs(py - sy) < 16
+            ([px2, py2]) => Math.abs(px2 - sx) < 62 && Math.abs(py2 - sy) < 16
           );
           if (isSelected || !tooClose) {
             placedLabels.push([sx, sy]);
@@ -418,6 +534,22 @@ export default function GlobeOrb3D({
             ctx.fillText(node.label, sx + 9, sy + 3);
           }
         }
+      }
+
+      // Pointer Motion Trail Micro-Ripples inside the Orb
+      for (let i = cursorRipplesRef.current.length - 1; i >= 0; i -= 1) {
+        const cr = cursorRipplesRef.current[i];
+        cr.r += 0.9;
+        cr.alpha -= 0.025;
+        if (cr.alpha <= 0) {
+          cursorRipplesRef.current.splice(i, 1);
+          continue;
+        }
+        ctx.beginPath();
+        ctx.arc(cr.x, cr.y, cr.r, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(255, 255, 255, ${cr.alpha.toFixed(3)})`;
+        ctx.lineWidth = 0.85;
+        ctx.stroke();
       }
 
       // Expanding Radial Echo Shockwaves
@@ -445,8 +577,40 @@ export default function GlobeOrb3D({
     return () => window.cancelAnimationFrame(animRef.current);
   }, [draw]);
 
+  const getLocalCoords = (e) => {
+    const rect = canvasRef.current?.getBoundingClientRect();
+    if (!rect) return { lx: 0, ly: 0 };
+    return {
+      lx: e.clientX - rect.left,
+      ly: e.clientY - rect.top,
+    };
+  };
+
+  const handlePointerEnter = useCallback((e) => {
+    if (!stateRef.current.isInteractive) return;
+    const { lx, ly } = getLocalCoords(e);
+    hoverRef.current.inside = true;
+    hoverRef.current.x = lx;
+    hoverRef.current.y = ly;
+    hoverRef.current.smoothX = lx;
+    hoverRef.current.smoothY = ly;
+    hoverRef.current.targetBlend = 1;
+  }, []);
+
+  const handlePointerLeave = useCallback(() => {
+    hoverRef.current.inside = false;
+    hoverRef.current.targetBlend = 0;
+    dragRef.current.active = false;
+  }, []);
+
   const handlePointerDown = useCallback((e) => {
     if (!stateRef.current.isInteractive) return;
+    const { lx, ly } = getLocalCoords(e);
+    hoverRef.current.inside = true;
+    hoverRef.current.x = lx;
+    hoverRef.current.y = ly;
+    hoverRef.current.targetBlend = 1;
+
     dragRef.current = {
       active: true,
       startX: e.clientX,
@@ -463,6 +627,26 @@ export default function GlobeOrb3D({
   }, []);
 
   const handlePointerMove = useCallback((e) => {
+    if (!stateRef.current.isInteractive) return;
+    const { lx, ly } = getLocalCoords(e);
+    const hover = hoverRef.current;
+
+    hover.vx = lx - hover.x;
+    hover.vy = ly - hover.y;
+    hover.x = lx;
+    hover.y = ly;
+    hover.inside = true;
+    hover.targetBlend = 1;
+
+    // Emit gentle ripple echo along brisk pointer movement across the orb
+    const speed = Math.hypot(hover.vx, hover.vy);
+    const now = performance.now();
+    if (speed > 4.5 && now - hover.lastWakeAt > 90) {
+      hover.lastWakeAt = now;
+      cursorRipplesRef.current.push({ x: lx, y: ly, r: 4, alpha: 0.42 });
+      if (cursorRipplesRef.current.length > 8) cursorRipplesRef.current.shift();
+    }
+
     if (!dragRef.current.active) return;
     const dx = e.clientX - dragRef.current.startX;
     const dy = e.clientY - dragRef.current.startY;
@@ -489,17 +673,20 @@ export default function GlobeOrb3D({
     >
       <canvas
         ref={canvasRef}
+        onPointerEnter={handlePointerEnter}
+        onPointerLeave={handlePointerLeave}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
-        onPointerCancel={handlePointerUp}
+        onPointerCancel={handlePointerLeave}
         role="img"
         aria-label={`Interactive 3D Atmospheric Particle Globe${thinkingStage ? ` in ${thinkingStage} mode` : ''}`}
         className={`block w-full h-full ${
-          isInteractive ? 'cursor-grab active:cursor-grabbing' : ''
+          isInteractive ? 'cursor-pointer active:cursor-grabbing' : ''
         }`}
         style={{ width: size, height: size, touchAction: 'none' }}
       />
     </div>
   );
 }
+
