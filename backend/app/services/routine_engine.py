@@ -100,6 +100,7 @@ async def generate_routine_schedule(request: AirQualityDefenseRequest) -> Routin
             system_instruction=system_instruction,
             json_mode=True,
             temperature=0.2,
+            response_schema=RoutineSchedule,
         )
         parsed = json.loads(raw_response)
         return RoutineSchedule(**parsed)

@@ -1,17 +1,20 @@
 """
 Enterprise Google GenAI wrapper for AeroPulse AI.
-Includes SHA-256 in-memory caching, 3-attempt exponential backoff, and error masking.
+Includes SHA-256 in-memory caching, strict Pydantic response schema binding,
+non-blocking async execution, 3-attempt exponential backoff, and error masking.
 """
 
+import asyncio
 import hashlib
-import json
 import logging
 import time
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, Optional, Tuple, Type
+
 from fastapi import HTTPException, status
 from google import genai
 from google.genai import types
 from google.genai.errors import APIError
+from pydantic import BaseModel
 
 from app.config import get_settings
 
@@ -20,6 +23,19 @@ logger = logging.getLogger(__name__)
 # In-memory prompt cache: hash -> (response_text, timestamp)
 _LLM_CACHE: Dict[str, Tuple[str, float]] = {}
 _CACHE_TTL_SECONDS: float = 600.0  # 10 minutes
+
+
+def _strip_markdown_fences(raw_text: str) -> str:
+    """Remove optional Markdown code fences around JSON payloads."""
+    cleaned = raw_text.strip()
+    if cleaned.startswith("```"):
+        lines = cleaned.splitlines()
+        if lines and lines[0].startswith("```"):
+            lines = lines[1:]
+        if lines and lines[-1].strip().startswith("```"):
+            lines = lines[:-1]
+        cleaned = "\n".join(lines).strip()
+    return cleaned
 
 
 class LLMService:
@@ -44,10 +60,14 @@ class LLMService:
         return self._client
 
     def _compute_cache_key(
-        self, prompt: str, system_instruction: Optional[str], json_mode: bool
+        self,
+        prompt: str,
+        system_instruction: Optional[str],
+        json_mode: bool,
+        schema_name: str = "",
     ) -> str:
-        """Generate SHA-256 hash representing prompt inputs."""
-        payload = f"{self.model_name}:{prompt}:{system_instruction or ''}:{json_mode}"
+        """Generate SHA-256 hash representing prompt inputs and target schema."""
+        payload = f"{self.model_name}:{prompt}:{system_instruction or ''}:{json_mode}:{schema_name}"
         return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
     async def generate(
@@ -56,20 +76,23 @@ class LLMService:
         system_instruction: Optional[str] = None,
         json_mode: bool = False,
         temperature: float = 0.2,
+        response_schema: Optional[Type[BaseModel]] = None,
     ) -> str:
         """
-        Execute an LLM generation call with 3-attempt exponential backoff and 10-min TTL caching.
+        Execute an async non-blocking LLM call with 3-attempt backoff and 10-min TTL caching.
 
         Args:
             prompt: User/task prompt.
             system_instruction: System guidelines.
             json_mode: Enforce strict application/json response MIME type.
             temperature: Sampling temperature.
+            response_schema: Optional Pydantic model class to enforce exact output keys.
 
         Returns:
             Generated text string from Gemini.
         """
-        cache_key = self._compute_cache_key(prompt, system_instruction, json_mode)
+        schema_name = response_schema.__name__ if response_schema else ""
+        cache_key = self._compute_cache_key(prompt, system_instruction, json_mode, schema_name)
         now = time.time()
 
         if cache_key in _LLM_CACHE:
@@ -77,8 +100,7 @@ class LLMService:
             if now - timestamp < _CACHE_TTL_SECONDS:
                 logger.info(f"Cache hit for key {cache_key[:8]}")
                 return cached_text
-            else:
-                del _LLM_CACHE[cache_key]
+            del _LLM_CACHE[cache_key]
 
         client = self._get_client()
 
@@ -87,8 +109,10 @@ class LLMService:
         }
         if system_instruction:
             config_kwargs["system_instruction"] = system_instruction
-        if json_mode:
+        if json_mode or response_schema is not None:
             config_kwargs["response_mime_type"] = "application/json"
+        if response_schema is not None:
+            config_kwargs["response_schema"] = response_schema
 
         config = types.GenerateContentConfig(**config_kwargs)
 
@@ -97,13 +121,17 @@ class LLMService:
 
         for attempt in range(1, max_attempts + 1):
             try:
-                response = client.models.generate_content(
-                    model=self.model_name,
-                    contents=prompt,
-                    config=config,
+                response = await asyncio.wait_for(
+                    asyncio.to_thread(
+                        client.models.generate_content,
+                        model=self.model_name,
+                        contents=prompt,
+                        config=config,
+                    ),
+                    timeout=18.0,
                 )
-                result_text = response.text or ""
-                _LLM_CACHE[cache_key] = (result_text, now)
+                result_text = _strip_markdown_fences(response.text or "")
+                _LLM_CACHE[cache_key] = (result_text, time.time())
                 return result_text
 
             except APIError as api_err:
@@ -114,24 +142,23 @@ class LLMService:
                     f"Gemini API attempt {attempt}/{max_attempts} failed with APIError: {err_msg}"
                 )
 
-                if err_code == 429:
-                    sleep_time = 2.0 ** attempt
-                    time.sleep(sleep_time)
+                if err_code in (429, 503):
+                    sleep_time = min(4.0, 1.2 * attempt)
+                    await asyncio.sleep(sleep_time)
                     continue
-                elif err_code in (400, 403, 404):
+                if err_code in (400, 403, 404):
                     raise HTTPException(
                         status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                         detail="The AI engine encountered an authentication or configuration error.",
-                    )
-                else:
-                    time.sleep(1.0 * attempt)
+                    ) from api_err
+                await asyncio.sleep(0.8 * attempt)
 
             except Exception as exc:
                 last_exception = exc
                 logger.warning(
                     f"Gemini API unexpected failure on attempt {attempt}/{max_attempts}: {exc}"
                 )
-                time.sleep(1.0 * attempt)
+                await asyncio.sleep(0.8 * attempt)
 
         logger.error(f"LLM generation failed after {max_attempts} attempts: {last_exception}")
         raise HTTPException(

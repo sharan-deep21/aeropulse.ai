@@ -93,6 +93,7 @@ async def generate_indoor_defense_plan(request: AirQualityDefenseRequest) -> Ind
             system_instruction=system_instruction,
             json_mode=True,
             temperature=0.2,
+            response_schema=IndoorDefensePlan,
         )
         parsed = json.loads(raw_response)
         return IndoorDefensePlan(**parsed)

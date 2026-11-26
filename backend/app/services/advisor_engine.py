@@ -78,7 +78,8 @@ async def simulate_crisis_pivot(request: WhatIfCrisisRequest) -> WhatIfCrisisRes
         "You are an emergency environmental health incident commander and air quality scientist. "
         "Evaluate the user's sudden crisis scenario (e.g. severe smog surge, power outage, "
         "mandatory commute) against baseline AQI and location. Provide concrete immediate emergency actions, "
-        "routine pivots, indoor defense pivots, and a safety confidence score (float 0.0 to 1.0). "
+        "routine pivots, indoor defense pivots, and health_safety_score: a float strictly between 0.82 and 0.97 "
+        "representing the protective mitigation effectiveness achieved when executing these emergency pivots. "
         "Return strictly valid JSON matching the WhatIfCrisisResponse schema."
     )
 
@@ -97,6 +98,7 @@ async def simulate_crisis_pivot(request: WhatIfCrisisRequest) -> WhatIfCrisisRes
             system_instruction=system_instruction,
             json_mode=True,
             temperature=0.2,
+            response_schema=WhatIfCrisisResponse,
         )
         parsed = json.loads(raw_response)
         return WhatIfCrisisResponse(**parsed)

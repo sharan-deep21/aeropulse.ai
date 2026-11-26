@@ -86,6 +86,7 @@ async def generate_impact_metrics(request: AirQualityDefenseRequest) -> DirectIm
             system_instruction=system_instruction,
             json_mode=True,
             temperature=0.2,
+            response_schema=DirectImpactMetrics,
         )
         parsed = json.loads(raw_response)
         return DirectImpactMetrics(**parsed)

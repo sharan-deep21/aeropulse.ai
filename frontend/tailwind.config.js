@@ -1,5 +1,6 @@
 /** @type {import('tailwindcss').Config} */
 export default {
+  darkMode: 'class',
   content: [
     "./index.html",
     "./src/**/*.{js,ts,jsx,tsx}",
@@ -7,34 +8,33 @@ export default {
   theme: {
     extend: {
       colors: {
-        background: '#090a0f',
+        background: '#050508',
+        obsidian: '#000000',
         surface: {
-          50: '#12141c',
-          100: '#181b26',
-          200: '#222636',
-          300: '#2f354a',
+          50: 'rgba(255, 255, 255, 0.03)',
+          100: 'rgba(255, 255, 255, 0.045)',
+          200: 'rgba(255, 255, 255, 0.08)',
+          300: 'rgba(255, 255, 255, 0.14)',
         },
-        accent: {
-          cyan: '#38bdf8',
-          teal: '#2dd4bf',
-          emerald: '#34d399',
-          amber: '#fbbf24',
-          rose: '#f43f5e',
+        severity: {
+          high: '#fb7185',
+          moderate: '#fbbf24',
+          low: '#34d399',
         },
       },
       fontFamily: {
-        sans: ['Plus Jakarta Sans', 'Inter', 'system-ui', 'sans-serif'],
-        mono: ['JetBrains Mono', 'monospace'],
+        sans: ['Geist', 'Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+        mono: ['Geist Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
       },
       animation: {
         'pulse-subtle': 'pulseSubtle 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
-        'fade-in': 'fadeIn 0.4s ease-out forwards',
-        'slide-up': 'slideUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards',
+        'fade-in': 'fadeIn 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards',
+        'slide-up': 'slideUp 0.55s cubic-bezier(0.16, 1, 0.3, 1) forwards',
       },
       keyframes: {
         pulseSubtle: {
           '0%, 100%': { opacity: '1' },
-          '50%': { opacity: '0.7' },
+          '50%': { opacity: '0.65' },
         },
         fadeIn: {
           '0%': { opacity: '0' },

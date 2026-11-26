@@ -95,6 +95,7 @@ async def generate_emission_alternatives(
             system_instruction=system_instruction,
             json_mode=True,
             temperature=0.2,
+            response_schema=EmissionAlternatives,
         )
         parsed = json.loads(raw_response)
         return EmissionAlternatives(**parsed)

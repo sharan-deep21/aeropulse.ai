@@ -1,18 +1,20 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
-  Wind,
   Shield,
   Activity,
   Leaf,
   Clock,
   Zap,
+  ShieldCheck,
   Sparkles,
-  AlertTriangle,
-  RefreshCw,
+  Wind,
 } from 'lucide-react';
 
-import GlobeOrb3D from './components/GlobeOrb3D';
 import InteractiveGradientBackground from './components/InteractiveGradientBackground';
+import OrbFlowBackground from './components/OrbFlowBackground';
+import GlobeOrb3D from './components/GlobeOrb3D';
+import Navbar from './components/Navbar';
+import GlassCard from './components/GlassCard';
 import SmogInputBar from './components/SmogInputBar';
 import ThinkingProgressPanel from './components/ThinkingProgressPanel';
 import RoutineView from './components/RoutineView';
@@ -22,72 +24,134 @@ import ImpactMetricsView from './components/ImpactMetricsView';
 import WhatIfCrisisDrawer from './components/WhatIfCrisisDrawer';
 import './App.css';
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
 
 const TABS = [
-  { id: 'routine', label: 'Routine Schedule', icon: Clock, desc: 'Diurnal Inversion' },
-  { id: 'indoor', label: 'Indoor Defense', icon: Shield, desc: 'Room Hacks & DIY' },
-  { id: 'emissions', label: 'Emission Alternatives', icon: Leaf, desc: 'Low-Carbon Routine' },
-  { id: 'impact', label: 'Direct Impact', icon: Activity, desc: '-84% PM2.5 Intake' },
+  { id: 'routine', label: 'Routine Schedule', icon: Clock },
+  { id: 'indoor', label: 'Indoor Defense', icon: Shield },
+  { id: 'emissions', label: 'Emission Alternatives', icon: Leaf },
+  { id: 'impact', label: 'Direct Impact', icon: Activity },
 ];
 
 export default function App() {
   const [city, setCity] = useState('Delhi-NCR, India');
   const [aqi, setAqi] = useState(425);
   const [lifestyle, setLifestyle] = useState('family');
-  const [household, setHousehold] = useState('Two adults, a 2-year-old toddler, and a grandmother with asthma.');
+  const [household, setHousehold] = useState(
+    'Two adults, a 2-year-old toddler, and a grandmother with asthma.'
+  );
   const [commute, setCommute] = useState('School bus and morning carpool.');
-  const [isTyping, setIsTyping] = useState(false);
 
+  const [isTyping, setIsTyping] = useState(false);
+  const [isShifting, setIsShifting] = useState(false);
   const [blueprint, setBlueprint] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
   const [thinkingStage, setThinkingStage] = useState(null);
   const [progress, setProgress] = useState(0);
   const [activeTab, setActiveTab] = useState('routine');
   const [isCrisisOpen, setIsCrisisOpen] = useState(false);
+  const [activeNavSection, setActiveNavSection] = useState('configure');
   const [error, setError] = useState(null);
 
-  const handleGenerate = async () => {
+  const inputBarRef = useRef(null);
+  const resultsRef = useRef(null);
+  const typingTimerRef = useRef(null);
+  const shiftTimerRef = useRef(null);
+
+  // Enforce obsidian dark canvas tokens
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', 'dark');
+    document.documentElement.classList.add('dark');
+  }, []);
+
+  // Global keyboard shortcuts (Ctrl+K / Cmd+K focuses city bar, Escape closes crisis modal)
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        inputBarRef.current?.focusCity();
+      }
+      if (e.key === 'Escape') {
+        setIsCrisisOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  // Scroll spy for Navbar section highlight
+  useEffect(() => {
+    const onScroll = () => {
+      if (!blueprint || !resultsRef.current) {
+        setActiveNavSection('configure');
+        return;
+      }
+      const rect = resultsRef.current.getBoundingClientRect();
+      setActiveNavSection(rect.top <= 180 ? 'blueprint' : 'configure');
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, [blueprint]);
+
+  const handleTypingChange = (typingActive) => {
+    if (typingActive) {
+      setIsTyping(true);
+      if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
+      typingTimerRef.current = setTimeout(() => setIsTyping(false), 1000);
+    } else {
+      setIsTyping(false);
+    }
+  };
+
+  const triggerContextShift = () => {
+    setIsShifting(true);
+    if (shiftTimerRef.current) clearTimeout(shiftTimerRef.current);
+    shiftTimerRef.current = setTimeout(() => setIsShifting(false), 1100);
+  };
+
+  const handleGenerate = async (overridePayload = null) => {
+    const payload = overridePayload || {
+      city_or_region: city.trim(),
+      baseline_aqi: parseInt(aqi, 10),
+      lifestyle_vertical: lifestyle,
+      household_profile: household.trim() || 'Urban household',
+      daily_commute_mode: commute.trim() || 'Standard transit',
+      home_type: 'Multi-room residence with natural ventilation',
+      vulnerabilities: ['Respiratory sensitivity', 'Fine particulate risk'],
+    };
+
     setIsLoading(true);
+    setIsTyping(false);
     setError(null);
-    setProgress(10);
+    setProgress(12);
     setThinkingStage('scanning');
 
-    // Multi-stage thinking simulation timers for visual feedback
-    const stage1 = setTimeout(() => {
+    const s1 = setTimeout(() => {
       setThinkingStage('modeling');
-      setProgress(32);
-    }, 700);
-
-    const stage2 = setTimeout(() => {
+      setProgress(34);
+    }, 650);
+    const s2 = setTimeout(() => {
       setThinkingStage('purifying');
       setProgress(58);
-    }, 1500);
-
-    const stage3 = setTimeout(() => {
+    }, 1350);
+    const s3 = setTimeout(() => {
       setThinkingStage('quantifying');
-      setProgress(78);
-    }, 2300);
-
-    const stage4 = setTimeout(() => {
+      setProgress(80);
+    }, 2100);
+    const s4 = setTimeout(() => {
       setThinkingStage('synthesizing');
-      setProgress(92);
-    }, 3100);
+      setProgress(93);
+    }, 2800);
 
     try {
-      const response = await fetch(`${API_BASE}/api/defense`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          city_or_region: city.trim(),
-          baseline_aqi: parseInt(aqi, 10),
-          lifestyle_vertical: lifestyle,
-          household_profile: household.trim() || 'Urban household',
-          daily_commute_mode: commute.trim() || 'Standard transit',
-          home_type: 'Multi-room residence with natural ventilation',
-          vulnerabilities: ['Respiratory sensitivity', 'Fine particulate risk'],
+      const [response] = await Promise.all([
+        fetch(`${API_BASE}/api/defense`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
         }),
-      });
+        new Promise((resolve) => setTimeout(resolve, 2600)),
+      ]);
 
       if (!response.ok) {
         throw new Error(`Server returned HTTP ${response.status}`);
@@ -97,210 +161,291 @@ export default function App() {
       setProgress(100);
       setBlueprint(data);
       setActiveTab('routine');
-    } catch (err) {
-      setError(err.message || 'Blueprint orchestration failed. Using fallback system.');
-    } finally {
-      clearTimeout(stage1);
-      clearTimeout(stage2);
-      clearTimeout(stage3);
-      clearTimeout(stage4);
+
       setTimeout(() => {
-        setIsLoading(false);
-        setThinkingStage(null);
-      }, 500);
+        resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 220);
+    } catch (err) {
+      setError(err.message || 'Blueprint orchestration failed. Please verify backend connectivity.');
+    } finally {
+      clearTimeout(s1);
+      clearTimeout(s2);
+      clearTimeout(s3);
+      clearTimeout(s4);
+      setIsLoading(false);
+      setThinkingStage(null);
     }
   };
 
-  const getSeverity = () => {
-    if (aqi <= 100) return 'moderate';
-    if (aqi <= 200) return 'unhealthy';
-    if (aqi <= 300) return 'very_unhealthy';
-    return 'hazardous';
+  const handleTryPreset = () => {
+    setCity('Delhi-NCR, India');
+    setAqi(425);
+    setLifestyle('family');
+    setHousehold('Two adults, a 2-year-old toddler, and a grandmother with asthma.');
+    setCommute('School bus and morning carpool.');
+    triggerContextShift();
+    handleGenerate({
+      city_or_region: 'Delhi-NCR, India',
+      baseline_aqi: 425,
+      lifestyle_vertical: 'family',
+      household_profile: 'Two adults, a 2-year-old toddler, and a grandmother with asthma.',
+      daily_commute_mode: 'School bus and morning carpool.',
+      home_type: 'Multi-room residence with natural ventilation',
+      vulnerabilities: ['Respiratory sensitivity', 'Fine particulate risk'],
+    });
+  };
+
+  const handleDownloadBlueprint = () => {
+    if (!blueprint) return;
+    const dataStr =
+      'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(blueprint, null, 2));
+    const downloadAnchor = document.createElement('a');
+    downloadAnchor.setAttribute('href', dataStr);
+    downloadAnchor.setAttribute(
+      'download',
+      `AeroPulse-Defense-${blueprint.city_or_region.replace(/\s+/g, '_')}.json`
+    );
+    document.body.appendChild(downloadAnchor);
+    downloadAnchor.click();
+    downloadAnchor.remove();
+  };
+
+  const handleResetSession = () => {
+    setBlueprint(null);
+    setProgress(0);
+    setError(null);
+    setActiveNavSection('configure');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const getAqiDotColor = (val) => {
+    if (val <= 100) return 'bg-emerald-400';
+    if (val <= 200) return 'bg-amber-400';
+    return 'bg-rose-400';
   };
 
   return (
-    <div className="relative min-h-screen text-slate-100 flex flex-col justify-between selection:bg-sky-500/30 selection:text-sky-200">
-      <InteractiveGradientBackground severity={getSeverity()} />
+    <div className="app-shell">
+      <a href="#main-content" className="skip-to-content">
+        Skip to main content
+      </a>
 
-      {/* Top Header Bar */}
-      <header className="frosted-capsule sticky top-0 z-40 border-b border-white/10 px-6 py-3.5">
-        <div className="max-w-7xl mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-sky-500 to-teal-400 p-[1px] shadow-sm shadow-sky-500/30">
-              <div className="w-full h-full bg-[#090a0f] rounded-[11px] flex items-center justify-center">
-                <Wind className="w-4 h-4 text-sky-400" />
-              </div>
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="font-extrabold text-base tracking-tight text-white">
-                  AeroPulse <span className="text-sky-400 font-mono text-xs font-bold">AI</span>
-                </h1>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-sky-500/10 text-sky-300 border border-sky-500/20 font-bold uppercase">
-                  GenAI Smog Defense
-                </span>
-              </div>
-            </div>
-          </div>
+      {/* Layer 1: Obsidian Monochrome Velvet Canvas + Film Grain */}
+      <InteractiveGradientBackground />
 
-          <div className="flex items-center gap-3">
-            {blueprint && (
-              <button
-                type="button"
-                onClick={() => setIsCrisisOpen(true)}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 hover:bg-rose-500/25 transition-all text-xs font-bold shadow-sm"
-              >
-                <AlertTriangle className="w-3.5 h-3.5 text-rose-400" />
-                <span className="hidden sm:inline">What-If Crisis Simulator</span>
-                <span className="sm:hidden">Crisis</span>
-              </button>
-            )}
+      {/* Layer 2: Flowing Atmospheric Particle Field & Click Shockwaves */}
+      <OrbFlowBackground
+        orbColor="#ffffff"
+        flowColor="#d4d4d8"
+        orbRadiusPx={blueprint ? 110 : 155}
+        numLatitudeLines={blueprint ? 0 : 12}
+        numFlowLines={blueprint ? 26 : 48}
+        particlesPerLine={4}
+        floatSpeed={isLoading ? 2.1 : isTyping ? 1.55 : 1.0}
+        orbRotationSpeed={isLoading ? 0.34 : isTyping ? 0.22 : 0.14}
+        showCenterField={!blueprint}
+      />
 
-            <button
-              type="button"
-              onClick={() => {
-                setBlueprint(null);
-                setProgress(0);
-              }}
-              className="flex items-center gap-1.5 text-xs text-slate-400 hover:text-white px-3 py-1.5 rounded-xl border border-white/5 hover:bg-white/5 transition-colors font-medium"
-            >
-              <RefreshCw className="w-3.5 h-3.5" />
-              <span className="hidden md:inline">Reset Context</span>
-            </button>
-          </div>
-        </div>
-      </header>
+      {/* Floating Frosted Pill Navbar */}
+      <Navbar
+        onResetSession={handleResetSession}
+        hasBlueprint={!!blueprint}
+        onTryPreset={handleTryPreset}
+        onOpenCrisis={() => setIsCrisisOpen(true)}
+        onDownloadBlueprint={handleDownloadBlueprint}
+        onFocusPrompt={() => inputBarRef.current?.focusCity()}
+        activeNavSection={activeNavSection}
+        thinkingStage={thinkingStage}
+        city={city}
+        aqi={aqi}
+      />
 
-      {/* Main Content Area */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 md:px-6 py-8">
-        {/* State 1 & 2: Hero & Reasoning State */}
+      {/* Main Content */}
+      <main id="main-content" className="flex-1 max-w-6xl w-full mx-auto px-4 md:px-6 pb-12">
+        {/* Hero & Configuration / Reasoning */}
         {!blueprint && (
-          <div className="max-w-4xl mx-auto space-y-8 animate-fade-in">
-            {/* Visual Hero Globe */}
-            <div className="flex flex-col items-center justify-center text-center pt-4">
-              <div className="relative mb-6">
-                <GlobeOrb3D
-                  size={isLoading ? 340 : 280}
-                  isTyping={isTyping}
-                  lifestyle={lifestyle}
-                  thinkingStage={thinkingStage}
-                  isHero={true}
+          <section className={`hero-experience ${isLoading ? 'is-thinking' : ''}`}>
+            <div className="w-full max-w-4xl mx-auto space-y-8 animate-fade-in">
+              {/* Visual Hero Centerpiece */}
+              <div className="flex flex-col items-center justify-center text-center">
+                <div className="mb-3">
+                  <GlobeOrb3D
+                    size={isLoading ? 310 : 260}
+                    isTyping={isTyping}
+                    isShifting={isShifting}
+                    thinkingStage={thinkingStage}
+                    selectedCity={city}
+                    aqi={aqi}
+                    isInteractive={!isLoading}
+                    isHero={true}
+                    onOrbClick={() => inputBarRef.current?.focusCity()}
+                  />
+                </div>
+
+                {!isLoading && (
+                  <>
+                    <div className="eyebrow-container" aria-hidden="true">
+                      <span className="eyebrow-line" />
+                      <span className="eyebrow-text">
+                        01 — AUTONOMOUS URBAN AIR DEFENSE
+                      </span>
+                    </div>
+
+                    <h1 className="editorial-title">
+                      AeroPulse<span>.</span>
+                    </h1>
+
+                    <p className="editorial-tagline">
+                      Autonomous Urban Air Quality &amp; Smog Defense Orchestrator. Empowering families and communities across severe winter inversions.
+                    </p>
+
+                    {/* Lease Clarity Glass Trust Pills */}
+                    <div className="trust-pills-row">
+                      <span className="trust-pill">
+                        <Wind className="w-3.5 h-3.5 text-white/80" aria-hidden="true" />
+                        <span>Diurnal Inversion Modeling</span>
+                      </span>
+                      <span className="trust-pill">
+                        <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
+                        <span>Corsi-Rosenthal Engineering</span>
+                      </span>
+                      <span className="trust-pill">
+                        <Sparkles className="w-3.5 h-3.5 text-white/80" aria-hidden="true" />
+                        <span>Quantified Health Impact</span>
+                      </span>
+                    </div>
+                  </>
+                )}
+              </div>
+
+              {/* Reasoning Bar */}
+              {isLoading && (
+                <ThinkingProgressPanel
+                  currentStage={thinkingStage}
+                  progress={progress}
+                  city={city}
                 />
-              </div>
+              )}
 
-              <h2 className="text-3xl md:text-5xl font-extrabold tracking-tight text-white mb-3 max-w-2xl">
-                Autonomous Urban Air Quality &amp; <span className="bg-gradient-to-r from-sky-400 via-teal-300 to-emerald-400 bg-clip-text text-transparent">Smog Defense</span>
-              </h2>
-              <p className="text-sm md:text-base text-slate-400 max-w-xl font-normal leading-relaxed">
-                Protecting families and communities across severe winter inversions with dynamic low-emission routines, indoor DIY air hacks, and real-time crisis defense.
-              </p>
+              {/* Monochrome Frosted Input Deck */}
+              {!isLoading && (
+                <SmogInputBar
+                  ref={inputBarRef}
+                  city={city}
+                  setCity={setCity}
+                  aqi={aqi}
+                  setAqi={setAqi}
+                  lifestyle={lifestyle}
+                  setLifestyle={setLifestyle}
+                  household={household}
+                  setHousehold={setHousehold}
+                  commute={commute}
+                  setCommute={setCommute}
+                  onGenerate={() => handleGenerate()}
+                  isLoading={isLoading}
+                  setIsTyping={handleTypingChange}
+                  onShiftContext={triggerContextShift}
+                />
+              )}
+
+              {/* Error Banner */}
+              {error && (
+                <div className="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-200 text-xs text-center max-w-lg mx-auto">
+                  {error}
+                </div>
+              )}
             </div>
-
-            {/* Thinking Progress Bar during Generation */}
-            {isLoading && (
-              <ThinkingProgressPanel currentStage={thinkingStage} progress={progress} />
-            )}
-
-            {/* Smog Input Configuration Bar */}
-            {!isLoading && (
-              <SmogInputBar
-                city={city}
-                setCity={setCity}
-                aqi={aqi}
-                setAqi={setAqi}
-                lifestyle={lifestyle}
-                setLifestyle={setLifestyle}
-                household={household}
-                setHousehold={setHousehold}
-                commute={commute}
-                setCommute={setCommute}
-                onGenerate={handleGenerate}
-                isLoading={isLoading}
-                setIsTyping={setIsTyping}
-              />
-            )}
-
-            {/* Error Banner */}
-            {error && (
-              <div className="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs text-center max-w-lg mx-auto">
-                {error}
-              </div>
-            )}
-          </div>
+          </section>
         )}
 
-        {/* State 3: Workspace Reveal (iOS-Style Unlock) */}
+        {/* Workspace Reveal (iOS-Style Unlock Transition) */}
         {blueprint && (
-          <div className="space-y-8 workspace-enter">
-            {/* Blueprint Header Capsule */}
-            <div className="frosted-capsule rounded-3xl p-6 border border-white/10 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-              <div className="flex items-center gap-4">
-                <div className="shrink-0 hidden sm:block">
-                  <GlobeOrb3D size={84} lifestyle={lifestyle} isHero={false} />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2 mb-1">
-                    <span className="text-xs font-mono uppercase tracking-wider text-sky-400 font-bold">
-                      Active Defense Blueprint
-                    </span>
-                    <span className="text-xs font-mono text-slate-500">•</span>
-                    <span className="text-xs text-slate-400 capitalize">{lifestyle} Vertical</span>
+          <section
+            ref={resultsRef}
+            className="document-workspace space-y-6 pt-24 workspace-enter"
+            aria-label="Generated Urban Air Defense Blueprint"
+          >
+            {/* Header Summary Glass Panel */}
+            <GlassCard radius={24} blur={24}>
+              <div className="p-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-5">
+                <div className="flex items-center gap-5">
+                  <div className="shrink-0 hidden sm:block">
+                    <GlobeOrb3D
+                      size={92}
+                      selectedCity={blueprint.city_or_region}
+                      aqi={blueprint.baseline_aqi}
+                      isInteractive={true}
+                    />
                   </div>
-                  <h2 className="text-xl md:text-2xl font-bold text-white">
-                    {blueprint.city_or_region}
-                  </h2>
-                  <p className="text-xs text-slate-300 mt-1 max-w-2xl leading-relaxed">
-                    {blueprint.executive_summary}
-                  </p>
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2 mb-1">
+                      <span className="text-[11px] font-mono uppercase tracking-wider text-white/60 font-semibold">
+                        Active Defense Blueprint
+                      </span>
+                      <span className="text-white/30">•</span>
+                      <span className="text-xs font-mono text-white/75 capitalize">
+                        {blueprint.lifestyle_vertical} vertical
+                      </span>
+                    </div>
+                    <h2 className="text-xl md:text-2xl font-bold text-white tracking-tight">
+                      {blueprint.city_or_region}
+                    </h2>
+                    <p className="text-xs text-white/70 mt-1.5 max-w-2xl leading-relaxed">
+                      {blueprint.executive_summary}
+                    </p>
+                  </div>
                 </div>
-              </div>
 
-              <div className="flex items-center gap-3 shrink-0">
-                <div className="text-right">
-                  <span className="text-[11px] font-mono text-slate-400 uppercase tracking-wider block">
-                    Baseline Severity
-                  </span>
-                  <span className="text-lg font-mono font-extrabold text-rose-400">
-                    {blueprint.baseline_aqi} AQI
-                  </span>
+                <div className="flex items-center gap-4 shrink-0 self-end md:self-center">
+                  <div className="text-right">
+                    <span className="text-[10px] font-mono text-white/50 uppercase tracking-wider block">
+                      Baseline Severity
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 text-lg font-mono font-bold text-white tabular-nums">
+                      <span
+                        className={`w-2 h-2 rounded-full ${getAqiDotColor(blueprint.baseline_aqi)}`}
+                        aria-hidden="true"
+                      />
+                      {blueprint.baseline_aqi} AQI
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setIsCrisisOpen(true)}
+                    className="btn-platinum-primary px-4 py-2.5 rounded-full text-xs flex items-center gap-1.5"
+                  >
+                    <Zap className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Simulate Crisis</span>
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setIsCrisisOpen(true)}
-                  className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-rose-500 to-amber-500 text-white text-xs font-bold shadow-lg shadow-rose-500/20 hover:scale-105 transition-all flex items-center gap-1.5"
-                >
-                  <Zap className="w-4 h-4" />
-                  <span>Simulate Crisis</span>
-                </button>
               </div>
+            </GlassCard>
+
+            {/* Floating Pill Tab Bar (Lease Clarity Architecture) */}
+            <div className="flex items-center justify-between flex-wrap gap-3">
+              <nav className="analysis-tabs" role="tablist" aria-label="Defense Blueprint Sections">
+                {TABS.map((tab) => {
+                  const Icon = tab.icon;
+                  const isActive = activeTab === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={isActive}
+                      onClick={() => setActiveTab(tab.id)}
+                      className={`analysis-tab-btn ${isActive ? 'active' : ''}`}
+                    >
+                      <Icon className="w-4 h-4" aria-hidden="true" />
+                      <span>{tab.label}</span>
+                    </button>
+                  );
+                })}
+              </nav>
             </div>
 
-            {/* Gradient Navigation Tabs */}
-            <nav className="flex items-center gap-2 overflow-x-auto pb-1 border-b border-white/10">
-              {TABS.map((tab) => {
-                const Icon = tab.icon;
-                const isActive = activeTab === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => setActiveTab(tab.id)}
-                    className={`flex items-center gap-2.5 px-5 py-3 rounded-2xl border text-xs font-bold transition-all whitespace-nowrap ${
-                      isActive
-                        ? 'nav-capsule-active scale-[1.02]'
-                        : 'bg-slate-900/60 border-white/5 text-slate-400 hover:text-slate-200 hover:border-white/15'
-                    }`}
-                  >
-                    <Icon className={`w-4 h-4 ${isActive ? 'text-sky-400' : 'text-slate-500'}`} />
-                    <span>{tab.label}</span>
-                    <span className="text-[10px] font-mono opacity-60 hidden md:inline">({tab.desc})</span>
-                  </button>
-                );
-              })}
-            </nav>
-
-            {/* Tab Panels */}
-            <div className="pt-2">
+            {/* Active Tab Panel */}
+            <div role="tabpanel" tabIndex={0} className="outline-none">
               {activeTab === 'routine' && (
                 <RoutineView
                   routine={blueprint.routine}
@@ -328,11 +473,11 @@ export default function App() {
                 />
               )}
             </div>
-          </div>
+          </section>
         )}
       </main>
 
-      {/* Emergency Crisis Simulator Drawer Modal */}
+      {/* What-If Crisis Modal */}
       <WhatIfCrisisDrawer
         isOpen={isCrisisOpen}
         onClose={() => setIsCrisisOpen(false)}
@@ -341,15 +486,15 @@ export default function App() {
         apiBaseUrl={API_BASE}
       />
 
-      {/* Sleek Monochrome Footer */}
-      <footer className="frosted-capsule border-t border-white/10 py-5 px-6 mt-12 text-center text-xs text-slate-500 font-mono">
-        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
+      {/* Minimalist Obsidian Footer */}
+      <footer className="border-t border-white/[0.08] bg-black/50 backdrop-blur-xl py-5 px-6 mt-8 text-xs text-white/45 font-mono">
+        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-emerald-400" />
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
             <span>AeroPulse AI v1.0.0 — GenAI Urban Smog Defense Orchestrator</span>
           </div>
-          <div className="text-slate-400">
-            Powered by Google Gemini 3.1 Flash-Lite &amp; Real-Time Fluid Dynamics
+          <div className="text-white/50">
+            Powered by Google Gemini 3.1 Flash-Lite &amp; Diurnal Boundary-Layer Modeling
           </div>
         </div>
       </footer>
