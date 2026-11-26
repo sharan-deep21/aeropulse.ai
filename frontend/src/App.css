@@ -226,29 +226,6 @@
   padding-top: 5rem;
 }
 
-.eyebrow-container {
-  display: inline-flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 0.75rem;
-}
-
-.eyebrow-line {
-  display: inline-block;
-  width: 24px;
-  height: 1px;
-  background: rgba(255, 255, 255, 0.45);
-}
-
-.eyebrow-text {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.58);
-}
-
 .editorial-title {
   font-family: var(--font-sans);
   font-size: clamp(2.75rem, 5.5vw, 4.35rem);

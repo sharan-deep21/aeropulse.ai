@@ -284,13 +284,6 @@ export default function App() {
 
                 {!isLoading && (
                   <>
-                    <div className="eyebrow-container" aria-hidden="true">
-                      <span className="eyebrow-line" />
-                      <span className="eyebrow-text">
-                        01 — AUTONOMOUS URBAN AIR DEFENSE
-                      </span>
-                    </div>
-
                     <h1 className="editorial-title">
                       AeroPulse<span>.</span>
                     </h1>
