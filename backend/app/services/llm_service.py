@@ -8,7 +8,7 @@ import asyncio
 import hashlib
 import logging
 import time
-from typing import Any, Dict, Optional, Tuple, Type
+from typing import Any
 
 from fastapi import HTTPException, status
 from google import genai
@@ -21,7 +21,7 @@ from app.config import get_settings
 logger = logging.getLogger(__name__)
 
 # In-memory prompt cache: hash -> (response_text, timestamp)
-_LLM_CACHE: Dict[str, Tuple[str, float]] = {}
+_LLM_CACHE: dict[str, tuple[str, float]] = {}
 _CACHE_TTL_SECONDS: float = 600.0  # 10 minutes
 
 
@@ -46,14 +46,17 @@ class LLMService:
         settings = get_settings()
         self.api_key: str = settings.gemini_api_key.strip()
         self.model_name: str = settings.gemini_model
-        self._client: Optional[genai.Client] = None
+        self._client: genai.Client | None = None
 
     def _get_client(self) -> genai.Client:
         """Lazily initialize and return singleton GenAI client."""
         if not self.api_key or self.api_key == "your_gemini_api_key_here":
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail="GEMINI_API_KEY is not configured on the server. Please add your key to the .env file.",
+                detail=(
+                    "GEMINI_API_KEY is not configured on the server. "
+                    "Please add your key to the .env file."
+                ),
             )
         if self._client is None:
             self._client = genai.Client(api_key=self.api_key)
@@ -62,7 +65,7 @@ class LLMService:
     def _compute_cache_key(
         self,
         prompt: str,
-        system_instruction: Optional[str],
+        system_instruction: str | None,
         json_mode: bool,
         schema_name: str = "",
     ) -> str:
@@ -73,10 +76,10 @@ class LLMService:
     async def generate(
         self,
         prompt: str,
-        system_instruction: Optional[str] = None,
+        system_instruction: str | None = None,
         json_mode: bool = False,
         temperature: float = 0.2,
-        response_schema: Optional[Type[BaseModel]] = None,
+        response_schema: type[BaseModel] | None = None,
     ) -> str:
         """
         Execute an async non-blocking LLM call with 3-attempt backoff and 10-min TTL caching.
@@ -104,7 +107,7 @@ class LLMService:
 
         client = self._get_client()
 
-        config_kwargs: Dict[str, Any] = {
+        config_kwargs: dict[str, Any] = {
             "temperature": temperature,
         }
         if system_instruction:
@@ -117,7 +120,7 @@ class LLMService:
         config = types.GenerateContentConfig(**config_kwargs)
 
         max_attempts = 3
-        last_exception: Optional[Exception] = None
+        last_exception: Exception | None = None
 
         for attempt in range(1, max_attempts + 1):
             try:
@@ -149,7 +152,9 @@ class LLMService:
                 if err_code in (400, 403, 404):
                     raise HTTPException(
                         status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                        detail="The AI engine encountered an authentication or configuration error.",
+                        detail=(
+                            "The AI engine encountered an authentication or configuration error."
+                        ),
                     ) from api_err
                 await asyncio.sleep(0.8 * attempt)
 
@@ -163,11 +168,14 @@ class LLMService:
         logger.error(f"LLM generation failed after {max_attempts} attempts: {last_exception}")
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="The AI planning engine is temporarily busy or unreachable. Please try again in a few moments.",
+            detail=(
+                "The AI planning engine is temporarily busy or unreachable. "
+                "Please try again in a few moments."
+            ),
         )
 
 
-_llm_service: Optional[LLMService] = None
+_llm_service: LLMService | None = None
 
 
 def get_llm_service() -> LLMService:

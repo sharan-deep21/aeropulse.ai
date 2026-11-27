@@ -3,24 +3,16 @@ Pytest test fixtures and configuration for AeroPulse AI.
 Provides FastAPI TestClient, mocked and live request fixtures, and lifestyle vertical payloads.
 """
 
-import sys
-from pathlib import Path
-from typing import Generator
+from collections.abc import Generator
 
 import pytest
-from fastapi.testclient import TestClient
-
-# Ensure backend directory is in sys.path for test execution
-BACKEND_DIR = Path(__file__).resolve().parent.parent / "backend"
-if str(BACKEND_DIR) not in sys.path:
-    sys.path.insert(0, str(BACKEND_DIR))
-
 from app.main import create_application
 from app.schemas.smog import (
     AirQualityDefenseRequest,
     LifestyleVertical,
     WhatIfCrisisRequest,
 )
+from fastapi.testclient import TestClient
 
 
 @pytest.fixture(scope="session")
@@ -93,5 +85,8 @@ def sample_crisis_request() -> WhatIfCrisisRequest:
     return WhatIfCrisisRequest(
         city_or_region="Delhi-NCR, India",
         baseline_aqi=460,
-        crisis_scenario="Sudden temperature inversion spike: AQI surged from 350 to 520, and the primary HEPA filter burned out.",
+        crisis_scenario=(
+            "Sudden temperature inversion spike: AQI surged from 350 to 520, "
+            "and the primary HEPA filter burned out."
+        ),
     )

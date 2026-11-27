@@ -5,7 +5,7 @@ Verifies real-time scenario evaluations, emergency pivots, and heuristic fallbac
 
 import pytest
 from app.schemas.smog import WhatIfCrisisRequest, WhatIfCrisisResponse
-from app.services.advisor_engine import simulate_crisis_scenario, _build_heuristic_crisis_response
+from app.services.advisor_engine import _build_heuristic_crisis_response, simulate_crisis_scenario
 
 
 @pytest.mark.asyncio
@@ -41,5 +41,7 @@ def test_build_heuristic_crisis_power_outage_fallback() -> None:
     )
     res = _build_heuristic_crisis_response(req)
     assert isinstance(res, WhatIfCrisisResponse)
-    assert "filtration" in res.scenario_analysis.lower() or "passive" in res.scenario_analysis.lower()
+    assert (
+        "filtration" in res.scenario_analysis.lower() or "passive" in res.scenario_analysis.lower()
+    )
     assert res.health_safety_score >= 0.80

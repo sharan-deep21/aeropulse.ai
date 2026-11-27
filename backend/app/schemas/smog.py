@@ -3,21 +3,23 @@ Pydantic schemas for AeroPulse AI urban air quality orchestration.
 Defines data contracts for smog navigation, indoor defense, and impact metrics.
 """
 
-from enum import Enum
-from typing import List, Optional
+from enum import StrEnum
+
 from pydantic import BaseModel, Field, field_validator
 
 
-class LifestyleVertical(str, Enum):
+class LifestyleVertical(StrEnum):
     """Target user lifestyle vertical."""
+
     FAMILY = "family"
     COMMUTER = "commuter"
     SENIOR = "senior"
     COMMUNITY = "community"
 
 
-class AirQualitySeverity(str, Enum):
+class AirQualitySeverity(StrEnum):
     """Standardized air quality severity classification."""
+
     MODERATE = "moderate"
     UNHEALTHY = "unhealthy"
     VERY_UNHEALTHY = "very_unhealthy"
@@ -62,7 +64,7 @@ class AirQualityDefenseRequest(BaseModel):
         max_length=150,
         description="Housing structure and natural ventilation layout.",
     )
-    vulnerabilities: List[str] = Field(
+    vulnerabilities: list[str] = Field(
         default_factory=lambda: ["Asthma / Respiratory sensitivity"],
         description="Active health or vulnerability flags.",
     )
@@ -76,6 +78,7 @@ class AirQualityDefenseRequest(BaseModel):
 
 class RoutineSlot(BaseModel):
     """Time-specific routine recommendation slot."""
+
     time_window: str = Field(..., description="Operating time interval (e.g. 06:00 - 08:30)")
     activity_type: str = Field(..., description="Daily routine activity category")
     exposure_risk: str = Field(..., description="Exposure risk rating: LOW, MODERATE, SEVERE")
@@ -85,30 +88,44 @@ class RoutineSlot(BaseModel):
 
 class RoutineSchedule(BaseModel):
     """Daily schedule and outdoor exposure navigation roadmap."""
+
     safe_exercise_window: str = Field(..., description="Recommended window for physical exercise")
     optimal_commute_window: str = Field(..., description="Safest commute travel window")
-    daily_routine_timeline: List[RoutineSlot] = Field(..., description="Hour by hour schedule")
+    daily_routine_timeline: list[RoutineSlot] = Field(..., description="Hour by hour schedule")
     peak_smog_warning: str = Field(..., description="Thermal inversion peak warning and timing")
 
 
 class IndoorDefenseRoom(BaseModel):
     """Room-by-room indoor air quality mitigation measures."""
+
     room_name: str = Field(..., description="Living Room, Bedroom, Kitchen, etc.")
-    containment_protocol: str = Field(..., description="Sealing, door buffering, or air-locking protocol")
+    containment_protocol: str = Field(
+        ..., description="Sealing, door buffering, or air-locking protocol"
+    )
     diy_air_hack: str = Field(..., description="Cost effective purification or circulation tactic")
-    humidity_and_toxin_control: str = Field(..., description="VOC, moisture, and cooking exhaust guidance")
+    humidity_and_toxin_control: str = Field(
+        ..., description="VOC, moisture, and cooking exhaust guidance"
+    )
 
 
 class IndoorDefensePlan(BaseModel):
     """Complete indoor air quality defense and DIY cleaner engineering."""
+
     overall_strategy: str = Field(..., description="Core architectural indoor defense summary")
-    room_protocols: List[IndoorDefenseRoom] = Field(..., description="Room specific mitigation protocols")
-    diy_cleaner_guide: str = Field(..., description="Step by step Corsi Rosenthal / MERV13 cleaner guide")
-    air_purifier_runtime_schedule: str = Field(..., description="Energy optimized filtration cycle schedule")
+    room_protocols: list[IndoorDefenseRoom] = Field(
+        ..., description="Room specific mitigation protocols"
+    )
+    diy_cleaner_guide: str = Field(
+        ..., description="Step by step Corsi Rosenthal / MERV13 cleaner guide"
+    )
+    air_purifier_runtime_schedule: str = Field(
+        ..., description="Energy optimized filtration cycle schedule"
+    )
 
 
 class EmissionAlternativeItem(BaseModel):
     """Specific low-emission alternative pairing."""
+
     category: str = Field(..., description="Transport, Energy, Waste, or Community")
     conventional_practice: str = Field(..., description="High emission baseline activity")
     sustainable_alternative: str = Field(..., description="Accessible lower emission substitution")
@@ -118,10 +135,11 @@ class EmissionAlternativeItem(BaseModel):
 
 class EmissionAlternatives(BaseModel):
     """Low-emission and sustainable community initiatives."""
-    personal_transport_alternatives: List[EmissionAlternativeItem] = Field(
+
+    personal_transport_alternatives: list[EmissionAlternativeItem] = Field(
         ..., description="List of targeted low emission substitutes"
     )
-    energy_conservation_actions: List[str] = Field(
+    energy_conservation_actions: list[str] = Field(
         ..., description="Peak load electricity saving actions"
     )
     neighborhood_collective_impact: str = Field(
@@ -131,6 +149,7 @@ class EmissionAlternatives(BaseModel):
 
 class DirectImpactMetrics(BaseModel):
     """Quantified health and ecological direct impact estimations."""
+
     estimated_pm25_inhalation_reduction_percent: float = Field(
         ..., description="Estimated personal PM2.5 lung intake reduction percentage"
     )
@@ -150,6 +169,7 @@ class DirectImpactMetrics(BaseModel):
 
 class AirQualityDefenseResponse(BaseModel):
     """Master response blueprint synthesized by the orchestrator."""
+
     city_or_region: str
     baseline_aqi: int
     lifestyle_vertical: LifestyleVertical
@@ -162,13 +182,16 @@ class AirQualityDefenseResponse(BaseModel):
 
 class WhatIfCrisisRequest(BaseModel):
     """Request payload to simulate a real-time air quality crisis or change."""
+
     city_or_region: str = Field(..., min_length=2)
     baseline_aqi: int = Field(..., ge=20, le=999)
     crisis_scenario: str = Field(
         ...,
         min_length=5,
         max_length=300,
-        description="Sudden scenario change (e.g. AQI spikes to 450, purifier breaks, outdoor commute).",
+        description=(
+            "Sudden scenario change (e.g. AQI spikes to 450, purifier breaks, outdoor commute)."
+        ),
     )
 
     @field_validator("city_or_region", "crisis_scenario")
@@ -180,9 +203,10 @@ class WhatIfCrisisRequest(BaseModel):
 
 class WhatIfCrisisResponse(BaseModel):
     """Dynamic response adapting the plan to emergency crisis conditions."""
+
     crisis_scenario: str
     scenario_analysis: str
-    immediate_emergency_actions: List[str]
+    immediate_emergency_actions: list[str]
     routine_pivot: str
     indoor_pivot: str
     health_safety_score: float

@@ -53,7 +53,10 @@ def test_crisis_advisor_endpoint(client: TestClient) -> None:
     payload = {
         "city_or_region": "Salt Lake City",
         "baseline_aqi": 180,
-        "crisis_scenario": "Sudden inversion layer trapped wood smoke; PM2.5 jumped to 280 µg/m³ during work hours.",
+        "crisis_scenario": (
+            "Sudden inversion layer trapped wood smoke; "
+            "PM2.5 jumped to 280 µg/m³ during work hours."
+        ),
     }
     response = client.post("/api/advisor/crisis", json=payload)
     assert response.status_code == 200

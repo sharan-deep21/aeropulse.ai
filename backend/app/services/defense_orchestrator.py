@@ -5,6 +5,7 @@ Coordinates concurrent execution of Routine, Indoor Defense, Emission, and Impac
 
 import asyncio
 import logging
+
 from app.schemas.smog import AirQualityDefenseRequest, AirQualityDefenseResponse
 from app.services.emission_engine import generate_emission_alternatives
 from app.services.impact_engine import generate_impact_metrics
@@ -39,10 +40,13 @@ async def generate_complete_defense_blueprint(
     )
 
     exec_summary = (
-        f"Comprehensive smog defense blueprint formulated for {request.city_or_region} at baseline AQI {request.baseline_aqi}. "
-        f"Tailored for {request.lifestyle_vertical.value} lifestyle profile: implements sealed clean-air sanctuary zoning, "
-        f"diurnal inversion-aligned travel windows, DIY Corsi-Rosenthal cleaner engineering, and sustainable transit alternatives, "
-        f"achieving an estimated {impact_metrics.estimated_pm25_inhalation_reduction_percent}% reduction in personal PM2.5 lung intake."
+        f"Comprehensive smog defense blueprint formulated for {request.city_or_region} "
+        f"at baseline AQI {request.baseline_aqi}. Tailored for "
+        f"{request.lifestyle_vertical.value} lifestyle profile: implements sealed clean-air "
+        "sanctuary zoning, diurnal inversion-aligned travel windows, DIY Corsi-Rosenthal "
+        "cleaner engineering, and sustainable transit alternatives, achieving an estimated "
+        f"{impact_metrics.estimated_pm25_inhalation_reduction_percent}% reduction in "
+        "personal PM2.5 lung intake."
     )
 
     return AirQualityDefenseResponse(

@@ -3,10 +3,11 @@ Tests for LLM failure resilience, fallback behaviors, and prompt caching in Aero
 Verifies system reliability when external AI providers experience outages or latency spikes.
 """
 
-from unittest.mock import patch, MagicMock
+from unittest.mock import MagicMock, patch
+
 import pytest
 from app.schemas.smog import AirQualityDefenseRequest
-from app.services.llm_service import LLMService, get_llm_service, _LLM_CACHE
+from app.services.llm_service import _LLM_CACHE, LLMService, get_llm_service
 from app.services.routine_engine import generate_routine_schedule
 
 
@@ -35,8 +36,10 @@ async def test_llm_cache_hit() -> None:
 
 
 @pytest.mark.asyncio
-async def test_llm_failure_triggers_graceful_heuristic_fallback(sample_family_request: AirQualityDefenseRequest) -> None:
-    """Verify that when LLM returns empty or fails, routine engine falls back gracefully without 500 error."""
+async def test_llm_failure_triggers_graceful_heuristic_fallback(
+    sample_family_request: AirQualityDefenseRequest,
+) -> None:
+    """Ensure routine engine falls back gracefully without 500 when LLM fails."""
     with patch.object(LLMService, "generate", side_effect=Exception("API connection timeout")):
         schedule = await generate_routine_schedule(sample_family_request)
         assert schedule is not None

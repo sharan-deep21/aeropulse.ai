@@ -5,7 +5,7 @@ Verifies PM2.5 inhalation reduction, carbon savings, clean air hours, and risk m
 
 import pytest
 from app.schemas.smog import AirQualityDefenseRequest, DirectImpactMetrics
-from app.services.impact_engine import generate_impact_metrics, _build_heuristic_impact
+from app.services.impact_engine import _build_heuristic_impact, generate_impact_metrics
 
 
 @pytest.mark.asyncio

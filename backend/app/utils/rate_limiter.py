@@ -4,8 +4,9 @@ Protects AI endpoints against denial-of-service and runaway API costs.
 """
 
 import time
-from typing import Dict, Tuple
+
 from fastapi import HTTPException, Request, status
+
 from app.config import get_settings
 
 
@@ -17,7 +18,7 @@ class InMemoryRateLimiter:
         self.requests_per_minute: int = requests_per_minute
         self.window_seconds: float = 60.0
         # Map: ip -> (request_count, window_start_timestamp)
-        self._clients: Dict[str, Tuple[int, float]] = {}
+        self._clients: dict[str, tuple[int, float]] = {}
 
     def check_rate_limit(self, request: Request) -> None:
         """Verify client request rate and raise HTTP 429 if limit exceeded."""

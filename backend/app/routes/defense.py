@@ -4,6 +4,7 @@ Includes complete blueprint generation and modular component recalculations.
 """
 
 from fastapi import APIRouter, Depends, Request
+
 from app.schemas.smog import (
     AirQualityDefenseRequest,
     AirQualityDefenseResponse,

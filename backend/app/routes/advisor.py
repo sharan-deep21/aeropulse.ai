@@ -4,6 +4,7 @@ Enables real-time What-If scenario simulations, emergency pivots, and equipment 
 """
 
 from fastapi import APIRouter, Depends, Request
+
 from app.schemas.smog import WhatIfCrisisRequest, WhatIfCrisisResponse
 from app.services.advisor_engine import simulate_crisis_scenario
 from app.utils.rate_limiter import get_rate_limiter

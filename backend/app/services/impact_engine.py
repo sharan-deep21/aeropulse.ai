@@ -5,6 +5,7 @@ Calculates personal PM2.5 inhalation reduction, carbon prevented, and health ris
 
 import json
 import logging
+
 from app.schemas.smog import AirQualityDefenseRequest, DirectImpactMetrics
 from app.services.llm_service import get_llm_service
 from app.utils.security import build_sandboxed_prompt
@@ -41,9 +42,9 @@ def _build_heuristic_impact(request: AirQualityDefenseRequest) -> DirectImpactMe
     summary = (
         f"By implementing sealed indoor sanctuary zoning, fitted N95 respirator commutes, "
         f"and midday errand scheduling in {request.city_or_region}, your household directly cuts "
-        f"daily PM2.5 particulate mass deposition into alveolar lung tissue by an estimated {pm25_reduction}%. "
-        f"Simultaneously, adopting electrified transit and off-peak energy consumption prevents {carbon_saved} kg "
-        "of greenhouse gas and particulate emissions daily, generating 14+ hours of genuine clean-air breathing sanctuary."
+        f"daily PM2.5 lung deposition by an estimated {pm25_reduction}%. Simultaneously, adopting "
+        f"electrified transit and off-peak energy consumption prevents {carbon_saved} kg "
+        "of emissions daily, generating 14+ hours of genuine clean-air breathing sanctuary."
     )
 
     return DirectImpactMetrics(
@@ -62,9 +63,9 @@ async def generate_impact_metrics(request: AirQualityDefenseRequest) -> DirectIm
     system_instruction = (
         "You are an environmental epidemiologist and biostatistician. "
         "Calculate the quantified direct impact of the recommended air quality interventions "
-        "for the user's specific context. Return specific numbers for estimated PM2.5 inhalation "
-        "reduction percent (float between 50 and 95), daily carbon saved in kg (float between 1.5 and 8.0), "
-        "clean air hours gained (int between 8 and 20), respiratory risk level, and an explanatory summary. "
+        "for the user's specific context. Return estimated PM2.5 inhalation reduction percent "
+        "(float between 50 and 95), daily carbon saved in kg (float between 1.5 and 8.0), "
+        "clean air hours gained (int between 8 and 20), risk level, and an explanatory summary. "
         "Return strictly valid JSON matching the DirectImpactMetrics schema."
     )
 
@@ -97,4 +98,3 @@ async def generate_impact_metrics(request: AirQualityDefenseRequest) -> DirectIm
 
 # Provide alias for test consistency
 _build_heuristic_impact_metrics = _build_heuristic_impact
-

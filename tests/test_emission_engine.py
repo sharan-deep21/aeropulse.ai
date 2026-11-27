@@ -1,15 +1,20 @@
 """
 Unit tests for the Low-Emission Alternatives Engine in AeroPulse AI.
-Verifies sustainable lifestyle substitutions, energy conservation actions, and community syndication.
+Verifies sustainable substitutions, energy conservation actions, and community syndication.
 """
 
 import pytest
 from app.schemas.smog import AirQualityDefenseRequest, EmissionAlternatives
-from app.services.emission_engine import generate_emission_alternatives, _build_heuristic_emission_alternatives
+from app.services.emission_engine import (
+    _build_heuristic_emission_alternatives,
+    generate_emission_alternatives,
+)
 
 
 @pytest.mark.asyncio
-async def test_generate_emission_alternatives(sample_family_request: AirQualityDefenseRequest) -> None:
+async def test_generate_emission_alternatives(
+    sample_family_request: AirQualityDefenseRequest,
+) -> None:
     """Verify emission engine suggests tangible substitutions and community initiatives."""
     alternatives = await generate_emission_alternatives(sample_family_request)
     assert isinstance(alternatives, EmissionAlternatives)
@@ -18,7 +23,9 @@ async def test_generate_emission_alternatives(sample_family_request: AirQualityD
     assert alternatives.neighborhood_collective_impact != ""
 
 
-def test_build_heuristic_emission_fallback(sample_commuter_request: AirQualityDefenseRequest) -> None:
+def test_build_heuristic_emission_fallback(
+    sample_commuter_request: AirQualityDefenseRequest,
+) -> None:
     """Verify deterministic fallback constructs practical low-emission alternatives."""
     alternatives = _build_heuristic_emission_alternatives(sample_commuter_request)
     assert isinstance(alternatives, EmissionAlternatives)
