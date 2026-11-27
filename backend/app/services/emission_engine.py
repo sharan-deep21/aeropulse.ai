@@ -3,18 +3,12 @@ Low-emission and sustainable community initiatives engine for AeroPulse AI.
 Suggests accessible alternatives across transit, domestic energy, and waste management.
 """
 
-import json
-import logging
-
 from app.schemas.smog import (
     AirQualityDefenseRequest,
     EmissionAlternativeItem,
     EmissionAlternatives,
 )
-from app.services.llm_service import get_llm_service
-from app.utils.security import build_sandboxed_prompt
-
-logger = logging.getLogger(__name__)
+from app.services.engine_runner import build_defense_parameters, run_structured_engine
 
 
 def _build_heuristic_emission_alternatives(
@@ -105,8 +99,6 @@ async def generate_emission_alternatives(
     request: AirQualityDefenseRequest,
 ) -> EmissionAlternatives:
     """Generate accessible low-emission alternatives tailored to lifestyle and location."""
-    llm = get_llm_service()
-
     system_instruction = (
         "You are an environmental policy analyst and sustainable urban mobility consultant. "
         "Recommend actionable, high-impact low-emission alternatives for the user's specific "
@@ -114,27 +106,15 @@ async def generate_emission_alternatives(
         "Return strictly valid JSON matching the EmissionAlternatives schema."
     )
 
-    prompt = build_sandboxed_prompt(
-        system_instructions="Formulate low-emission sustainable alternatives.",
-        user_parameters={
-            "city_or_region": request.city_or_region,
-            "baseline_aqi": request.baseline_aqi,
-            "lifestyle_vertical": request.lifestyle_vertical.value,
-            "household_profile": request.household_profile,
-            "daily_commute_mode": request.daily_commute_mode,
-        },
+    return await run_structured_engine(
+        engine_name="Emission engine",
+        system_instruction=system_instruction,
+        task_summary="Formulate low-emission sustainable alternatives.",
+        user_parameters=build_defense_parameters(
+            request,
+            include_vulnerabilities=False,
+        ),
+        response_model=EmissionAlternatives,
+        fallback_builder=_build_heuristic_emission_alternatives,
+        request=request,
     )
-
-    try:
-        raw_response = await llm.generate(
-            prompt=prompt,
-            system_instruction=system_instruction,
-            json_mode=True,
-            temperature=0.2,
-            response_schema=EmissionAlternatives,
-        )
-        parsed = json.loads(raw_response)
-        return EmissionAlternatives(**parsed)
-    except Exception as exc:
-        logger.warning(f"Emission engine fallback activated due to: {exc}")
-        return _build_heuristic_emission_alternatives(request)

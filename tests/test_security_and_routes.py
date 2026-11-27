@@ -7,6 +7,7 @@ from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from app.config import Settings
 from app.main import create_application
 from app.schemas.smog import AirQualityDefenseRequest, LifestyleVertical, WhatIfCrisisRequest
 from app.services.advisor_engine import (
@@ -16,7 +17,12 @@ from app.services.advisor_engine import (
 from app.services.emission_engine import generate_emission_alternatives
 from app.services.impact_engine import _build_heuristic_impact, generate_impact_metrics
 from app.services.indoor_engine import generate_indoor_defense_plan
-from app.services.llm_service import _LLM_CACHE, LLMService
+from app.services.llm_service import (
+    _LLM_CACHE,
+    LLMService,
+    _read_cached_response,
+    _strip_markdown_fences,
+)
 from app.utils.rate_limiter import InMemoryRateLimiter, get_rate_limiter
 from app.utils.security import build_sandboxed_prompt, sanitize_text
 from fastapi import HTTPException
@@ -224,15 +230,29 @@ async def test_llm_service_error_and_retry_paths() -> None:
             )
         assert plain_out == "Plain advisory output"
 
+        # Verify Settings handles empty CORS_ORIGINS safely
+        empty_cors_settings = Settings(CORS_ORIGINS="")
+        assert empty_cors_settings.cors_origins == ["*"]
+        assert empty_cors_settings.allowed_origins == ["*"]
+
+        # Verify markdown fence stripping and expired cache eviction
+        fenced = _strip_markdown_fences('```json\n{"ok": true}\n```')
+        assert fenced == '{"ok": true}'
+        _LLM_CACHE["stale_key"] = ('{"stale": true}', 0.0)
+        assert _read_cached_response("stale_key") is None
+        assert "stale_key" not in _LLM_CACHE
+
         # 403 APIError fails fast without retry loop
         mock_auth_client = MagicMock()
         mock_auth_client.models.generate_content.side_effect = APIError(
             code=403,
             response_json={"error": {"message": "Invalid API key"}},
         )
-        with patch.object(service, "_get_client", return_value=mock_auth_client):
-            with pytest.raises(HTTPException) as auth_err:
-                await service.generate(prompt="Trigger 403 auth failure")
+        with (
+            patch.object(service, "_get_client", return_value=mock_auth_client),
+            pytest.raises(HTTPException) as auth_err,
+        ):
+            await service.generate(prompt="Trigger 403 auth failure")
         assert auth_err.value.status_code == 500
 
         # 500 APIError + RuntimeError transient recovery before final retry success
@@ -260,9 +280,9 @@ async def test_llm_service_error_and_retry_paths() -> None:
         with (
             patch.object(service, "_get_client", return_value=mock_quota_client),
             patch("app.services.llm_service.asyncio.sleep", new=AsyncMock()),
+            pytest.raises(HTTPException) as retry_err,
         ):
-            with pytest.raises(HTTPException) as retry_err:
-                await service.generate(prompt="Trigger 429 retry exhaustion")
+            await service.generate(prompt="Trigger 429 retry exhaustion")
         assert retry_err.value.status_code == 503
     finally:
         service.api_key = original_key

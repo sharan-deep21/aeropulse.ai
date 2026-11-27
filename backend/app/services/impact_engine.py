@@ -3,41 +3,30 @@ Direct impact quantification and health assessment engine for AeroPulse AI.
 Calculates personal PM2.5 inhalation reduction, carbon prevented, and health risk mitigations.
 """
 
-import json
-import logging
-
 from app.schemas.smog import AirQualityDefenseRequest, DirectImpactMetrics
-from app.services.llm_service import get_llm_service
-from app.utils.security import build_sandboxed_prompt
+from app.services.engine_runner import build_defense_parameters, run_structured_engine
 
-logger = logging.getLogger(__name__)
+_AQI_IMPACT_TIERS: tuple[tuple[int, float, float, int, str], ...] = (
+    (400, 84.5, 4.6, 16, "Critical Mitigation"),
+    (300, 79.0, 3.8, 14, "High Mitigation"),
+    (200, 72.5, 2.9, 12, "Substantial Mitigation"),
+)
+_DEFAULT_IMPACT_TIER: tuple[float, float, int, str] = (64.0, 2.1, 10, "Moderate Mitigation")
+
+
+def _select_impact_tier(aqi: int) -> tuple[float, float, int, str]:
+    """Select quantitative mitigation dividends matching the baseline AQI tier."""
+    for threshold, pm25_reduction, carbon_saved, clean_hours, risk_level in _AQI_IMPACT_TIERS:
+        if aqi >= threshold:
+            return pm25_reduction, carbon_saved, clean_hours, risk_level
+    return _DEFAULT_IMPACT_TIER
 
 
 def _build_heuristic_impact(request: AirQualityDefenseRequest) -> DirectImpactMetrics:
     """Deterministic calculation of direct health and environmental impact."""
-    aqi = request.baseline_aqi
-
-    # Dynamic scaling based on severity
-    if aqi >= 400:
-        pm25_reduction = 84.5
-        carbon_saved = 4.6
-        clean_hours = 16
-        risk_level = "Critical Mitigation"
-    elif aqi >= 300:
-        pm25_reduction = 79.0
-        carbon_saved = 3.8
-        clean_hours = 14
-        risk_level = "High Mitigation"
-    elif aqi >= 200:
-        pm25_reduction = 72.5
-        carbon_saved = 2.9
-        clean_hours = 12
-        risk_level = "Substantial Mitigation"
-    else:
-        pm25_reduction = 64.0
-        carbon_saved = 2.1
-        clean_hours = 10
-        risk_level = "Moderate Mitigation"
+    pm25_reduction, carbon_saved, clean_hours, risk_level = _select_impact_tier(
+        request.baseline_aqi
+    )
 
     summary = (
         f"By implementing sealed indoor sanctuary zoning, fitted N95 respirator commutes, "
@@ -58,8 +47,6 @@ def _build_heuristic_impact(request: AirQualityDefenseRequest) -> DirectImpactMe
 
 async def generate_impact_metrics(request: AirQualityDefenseRequest) -> DirectImpactMetrics:
     """Compute quantified direct health and environmental impact metrics."""
-    llm = get_llm_service()
-
     system_instruction = (
         "You are an environmental epidemiologist and biostatistician. "
         "Calculate the quantified direct impact of the recommended air quality interventions "
@@ -69,32 +56,12 @@ async def generate_impact_metrics(request: AirQualityDefenseRequest) -> DirectIm
         "Return strictly valid JSON matching the DirectImpactMetrics schema."
     )
 
-    prompt = build_sandboxed_prompt(
-        system_instructions="Calculate direct quantified health and emissions impact.",
-        user_parameters={
-            "city_or_region": request.city_or_region,
-            "baseline_aqi": request.baseline_aqi,
-            "lifestyle_vertical": request.lifestyle_vertical.value,
-            "household_profile": request.household_profile,
-            "daily_commute_mode": request.daily_commute_mode,
-            "vulnerabilities": ", ".join(request.vulnerabilities),
-        },
+    return await run_structured_engine(
+        engine_name="Impact engine",
+        system_instruction=system_instruction,
+        task_summary="Calculate direct quantified health and emissions impact.",
+        user_parameters=build_defense_parameters(request),
+        response_model=DirectImpactMetrics,
+        fallback_builder=_build_heuristic_impact,
+        request=request,
     )
-
-    try:
-        raw_response = await llm.generate(
-            prompt=prompt,
-            system_instruction=system_instruction,
-            json_mode=True,
-            temperature=0.2,
-            response_schema=DirectImpactMetrics,
-        )
-        parsed = json.loads(raw_response)
-        return DirectImpactMetrics(**parsed)
-    except Exception as exc:
-        logger.warning(f"Impact engine fallback activated due to: {exc}")
-        return _build_heuristic_impact(request)
-
-
-# Provide alias for test consistency
-_build_heuristic_impact_metrics = _build_heuristic_impact

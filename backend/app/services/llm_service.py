@@ -8,6 +8,7 @@ import asyncio
 import hashlib
 import logging
 import time
+from functools import lru_cache
 from typing import Any
 
 from fastapi import HTTPException, status
@@ -23,19 +24,49 @@ logger = logging.getLogger(__name__)
 # In-memory prompt cache: hash -> (response_text, timestamp)
 _LLM_CACHE: dict[str, tuple[str, float]] = {}
 _CACHE_TTL_SECONDS: float = 600.0  # 10 minutes
+_AUTH_ERROR_CODES = frozenset({400, 403, 404})
+_RATE_LIMIT_CODES = frozenset({429, 503})
+_MAX_ATTEMPTS = 3
 
 
 def _strip_markdown_fences(raw_text: str) -> str:
     """Remove optional Markdown code fences around JSON payloads."""
     cleaned = raw_text.strip()
-    if cleaned.startswith("```"):
-        lines = cleaned.splitlines()
-        if lines and lines[0].startswith("```"):
-            lines = lines[1:]
-        if lines and lines[-1].strip().startswith("```"):
-            lines = lines[:-1]
-        cleaned = "\n".join(lines).strip()
-    return cleaned
+    if not cleaned.startswith("```"):
+        return cleaned
+
+    lines = cleaned.splitlines()
+    if lines and lines[0].startswith("```"):
+        lines = lines[1:]
+    if lines and lines[-1].strip().startswith("```"):
+        lines = lines[:-1]
+    return "\n".join(lines).strip()
+
+
+def _read_cached_response(cache_key: str) -> str | None:
+    """Return valid cached completion if present and within TTL, else evict stale entries."""
+    cached = _LLM_CACHE.get(cache_key)
+    if cached is None:
+        return None
+    cached_text, timestamp = cached
+    if time.time() - timestamp < _CACHE_TTL_SECONDS:
+        logger.info("Cache hit for key %s", cache_key[:8])
+        return cached_text
+    del _LLM_CACHE[cache_key]
+    return None
+
+
+def _retry_delay_for_api_error(api_err: APIError, attempt: int) -> float:
+    """Classify Google GenAI APIError and return backoff delay or raise fast HTTP error."""
+    err_code = getattr(api_err, "code", None)
+    if err_code in _AUTH_ERROR_CODES:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="The AI engine encountered an authentication or configuration error.",
+        ) from api_err
+    if err_code in _RATE_LIMIT_CODES:
+        return min(4.0, 1.2 * attempt)
+    return 0.8 * attempt
 
 
 class LLMService:
@@ -73,6 +104,23 @@ class LLMService:
         payload = f"{self.model_name}:{prompt}:{system_instruction or ''}:{json_mode}:{schema_name}"
         return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
+    def _build_generate_config(
+        self,
+        system_instruction: str | None,
+        json_mode: bool,
+        temperature: float,
+        response_schema: type[BaseModel] | None,
+    ) -> types.GenerateContentConfig:
+        """Build typed Google GenAI generation configuration."""
+        config_kwargs: dict[str, Any] = {"temperature": temperature}
+        if system_instruction:
+            config_kwargs["system_instruction"] = system_instruction
+        if json_mode or response_schema is not None:
+            config_kwargs["response_mime_type"] = "application/json"
+        if response_schema is not None:
+            config_kwargs["response_schema"] = response_schema
+        return types.GenerateContentConfig(**config_kwargs)
+
     async def generate(
         self,
         prompt: str,
@@ -96,33 +144,20 @@ class LLMService:
         """
         schema_name = response_schema.__name__ if response_schema else ""
         cache_key = self._compute_cache_key(prompt, system_instruction, json_mode, schema_name)
-        now = time.time()
-
-        if cache_key in _LLM_CACHE:
-            cached_text, timestamp = _LLM_CACHE[cache_key]
-            if now - timestamp < _CACHE_TTL_SECONDS:
-                logger.info(f"Cache hit for key {cache_key[:8]}")
-                return cached_text
-            del _LLM_CACHE[cache_key]
+        cached = _read_cached_response(cache_key)
+        if cached is not None:
+            return cached
 
         client = self._get_client()
-
-        config_kwargs: dict[str, Any] = {
-            "temperature": temperature,
-        }
-        if system_instruction:
-            config_kwargs["system_instruction"] = system_instruction
-        if json_mode or response_schema is not None:
-            config_kwargs["response_mime_type"] = "application/json"
-        if response_schema is not None:
-            config_kwargs["response_schema"] = response_schema
-
-        config = types.GenerateContentConfig(**config_kwargs)
-
-        max_attempts = 3
+        config = self._build_generate_config(
+            system_instruction,
+            json_mode,
+            temperature,
+            response_schema,
+        )
         last_exception: Exception | None = None
 
-        for attempt in range(1, max_attempts + 1):
+        for attempt in range(1, _MAX_ATTEMPTS + 1):
             try:
                 response = await asyncio.wait_for(
                     asyncio.to_thread(
@@ -136,36 +171,26 @@ class LLMService:
                 result_text = _strip_markdown_fences(response.text or "")
                 _LLM_CACHE[cache_key] = (result_text, time.time())
                 return result_text
-
             except APIError as api_err:
                 last_exception = api_err
-                err_code = getattr(api_err, "code", None)
-                err_msg = str(api_err)
                 logger.warning(
-                    f"Gemini API attempt {attempt}/{max_attempts} failed with APIError: {err_msg}"
+                    "Gemini API attempt %s/%s failed with APIError: %s",
+                    attempt,
+                    _MAX_ATTEMPTS,
+                    api_err,
                 )
-
-                if err_code in (429, 503):
-                    sleep_time = min(4.0, 1.2 * attempt)
-                    await asyncio.sleep(sleep_time)
-                    continue
-                if err_code in (400, 403, 404):
-                    raise HTTPException(
-                        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                        detail=(
-                            "The AI engine encountered an authentication or configuration error."
-                        ),
-                    ) from api_err
-                await asyncio.sleep(0.8 * attempt)
-
+                await asyncio.sleep(_retry_delay_for_api_error(api_err, attempt))
             except Exception as exc:
                 last_exception = exc
                 logger.warning(
-                    f"Gemini API unexpected failure on attempt {attempt}/{max_attempts}: {exc}"
+                    "Gemini API unexpected failure on attempt %s/%s: %s",
+                    attempt,
+                    _MAX_ATTEMPTS,
+                    exc,
                 )
                 await asyncio.sleep(0.8 * attempt)
 
-        logger.error(f"LLM generation failed after {max_attempts} attempts: {last_exception}")
+        logger.error("LLM generation failed after %s attempts: %s", _MAX_ATTEMPTS, last_exception)
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail=(
@@ -175,12 +200,7 @@ class LLMService:
         )
 
 
-_llm_service: LLMService | None = None
-
-
+@lru_cache(maxsize=1)
 def get_llm_service() -> LLMService:
-    """Return singleton instance of LLMService."""
-    global _llm_service
-    if _llm_service is None:
-        _llm_service = LLMService()
-    return _llm_service
+    """Return cached singleton instance of LLMService."""
+    return LLMService()

@@ -3,14 +3,8 @@ Indoor air defense and DIY filtration engineering engine for AeroPulse AI.
 Provides room-by-room air containment, DIY cleaner construction guides, and ventilation schedules.
 """
 
-import json
-import logging
-
 from app.schemas.smog import AirQualityDefenseRequest, IndoorDefensePlan, IndoorDefenseRoom
-from app.services.llm_service import get_llm_service
-from app.utils.security import build_sandboxed_prompt
-
-logger = logging.getLogger(__name__)
+from app.services.engine_runner import build_defense_parameters, run_structured_engine
 
 
 def _build_heuristic_indoor_defense(request: AirQualityDefenseRequest) -> IndoorDefensePlan:
@@ -104,8 +98,6 @@ def _build_heuristic_indoor_defense(request: AirQualityDefenseRequest) -> Indoor
 
 async def generate_indoor_defense_plan(request: AirQualityDefenseRequest) -> IndoorDefensePlan:
     """Synthesize room-by-room indoor mitigation protocols and DIY filtration plans."""
-    llm = get_llm_service()
-
     system_instruction = (
         "You are an indoor environmental engineer and building sciences specialist. "
         "Formulate a complete indoor air defense plan tailored to the user's home type, "
@@ -114,32 +106,16 @@ async def generate_indoor_defense_plan(request: AirQualityDefenseRequest) -> Ind
         "Return strictly valid JSON matching the IndoorDefensePlan schema."
     )
 
-    prompt = build_sandboxed_prompt(
-        system_instructions="Formulate an indoor air defense and filtration plan.",
-        user_parameters={
-            "city_or_region": request.city_or_region,
-            "baseline_aqi": request.baseline_aqi,
-            "lifestyle_vertical": request.lifestyle_vertical.value,
-            "home_type": request.home_type,
-            "household_profile": request.household_profile,
-            "vulnerabilities": ", ".join(request.vulnerabilities),
-        },
+    return await run_structured_engine(
+        engine_name="Indoor defense engine",
+        system_instruction=system_instruction,
+        task_summary="Formulate an indoor air defense and filtration plan.",
+        user_parameters=build_defense_parameters(
+            request,
+            include_commute=False,
+            include_home_type=True,
+        ),
+        response_model=IndoorDefensePlan,
+        fallback_builder=_build_heuristic_indoor_defense,
+        request=request,
     )
-
-    try:
-        raw_response = await llm.generate(
-            prompt=prompt,
-            system_instruction=system_instruction,
-            json_mode=True,
-            temperature=0.2,
-            response_schema=IndoorDefensePlan,
-        )
-        parsed = json.loads(raw_response)
-        return IndoorDefensePlan(**parsed)
-    except Exception as exc:
-        logger.warning(f"Indoor defense engine fallback activated due to: {exc}")
-        return _build_heuristic_indoor_defense(request)
-
-
-# Provide alias for test consistency
-_build_heuristic_indoor_plan = _build_heuristic_indoor_defense

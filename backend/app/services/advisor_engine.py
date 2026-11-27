@@ -3,14 +3,8 @@ Dynamic What-If crisis simulation and emergency advisor engine for AeroPulse AI.
 Evaluates sudden air quality spikes, equipment failures, or mandatory transit scenarios.
 """
 
-import json
-import logging
-
 from app.schemas.smog import WhatIfCrisisRequest, WhatIfCrisisResponse
-from app.services.llm_service import get_llm_service
-from app.utils.security import build_sandboxed_prompt
-
-logger = logging.getLogger(__name__)
+from app.services.engine_runner import run_structured_engine
 
 
 def _build_heuristic_crisis_response(request: WhatIfCrisisRequest) -> WhatIfCrisisResponse:
@@ -88,10 +82,8 @@ def _build_heuristic_crisis_response(request: WhatIfCrisisRequest) -> WhatIfCris
     )
 
 
-async def simulate_crisis_pivot(request: WhatIfCrisisRequest) -> WhatIfCrisisResponse:
+async def simulate_crisis_scenario(request: WhatIfCrisisRequest) -> WhatIfCrisisResponse:
     """Evaluate sudden air quality scenario change and generate crisis mitigation blueprint."""
-    llm = get_llm_service()
-
     system_instruction = (
         "You are an emergency environmental health incident commander and air quality scientist. "
         "Evaluate the user's sudden crisis scenario (e.g. severe smog surge, power outage, "
@@ -101,29 +93,16 @@ async def simulate_crisis_pivot(request: WhatIfCrisisRequest) -> WhatIfCrisisRes
         "Return strictly valid JSON matching the WhatIfCrisisResponse schema."
     )
 
-    prompt = build_sandboxed_prompt(
-        system_instructions="Evaluate crisis scenario and generate operational pivot.",
+    return await run_structured_engine(
+        engine_name="Crisis advisor engine",
+        system_instruction=system_instruction,
+        task_summary="Evaluate crisis scenario and generate operational pivot.",
         user_parameters={
             "city_or_region": request.city_or_region,
             "baseline_aqi": request.baseline_aqi,
             "crisis_scenario": request.crisis_scenario,
         },
+        response_model=WhatIfCrisisResponse,
+        fallback_builder=_build_heuristic_crisis_response,
+        request=request,
     )
-
-    try:
-        raw_response = await llm.generate(
-            prompt=prompt,
-            system_instruction=system_instruction,
-            json_mode=True,
-            temperature=0.2,
-            response_schema=WhatIfCrisisResponse,
-        )
-        parsed = json.loads(raw_response)
-        return WhatIfCrisisResponse(**parsed)
-    except Exception as exc:
-        logger.warning(f"Crisis advisor engine fallback activated due to: {exc}")
-        return _build_heuristic_crisis_response(request)
-
-
-# Provide alias for backward compatibility and test consistency
-simulate_crisis_scenario = simulate_crisis_pivot

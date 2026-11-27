@@ -3,19 +3,17 @@ Daily routine and outdoor exposure optimization engine for AeroPulse AI.
 Calculates safe travel and exercise windows based on diurnal inversion dynamics.
 """
 
-import json
-import logging
-
 from app.schemas.smog import AirQualityDefenseRequest, RoutineSchedule
-from app.services.llm_service import get_llm_service
-from app.utils.security import build_sandboxed_prompt
+from app.services.engine_runner import build_defense_parameters, run_structured_engine
 
-logger = logging.getLogger(__name__)
+_HIGH_SMOG_AQI = 300
+_MODERATE_VENTILATION_AQI = 250
+_FILTERED_OPEN_AQI = 200
 
 
 def _build_heuristic_routine(request: AirQualityDefenseRequest) -> RoutineSchedule:
     """Deterministic fallback routine schedule based on inversion kinetics."""
-    is_high_smog = request.baseline_aqi >= 300
+    is_high_smog = request.baseline_aqi >= _HIGH_SMOG_AQI
 
     slots = [
         {
@@ -41,12 +39,16 @@ def _build_heuristic_routine(request: AirQualityDefenseRequest) -> RoutineSchedu
         {
             "time_window": "11:30 - 15:30",
             "activity_type": "Midday Transition & Safe Window",
-            "exposure_risk": "LOW" if request.baseline_aqi < 250 else "MODERATE",
+            "exposure_risk": "LOW"
+            if request.baseline_aqi < _MODERATE_VENTILATION_AQI
+            else "MODERATE",
             "actionable_guidance": (
                 "Solar warming disperses ground-level inversion. Optimal window for essential "
                 "errands and brief filtered cross-ventilation if indoor CO2 rises."
             ),
-            "ventilation_status": "FILTERED_OPEN" if request.baseline_aqi < 200 else "CIRCULATE",
+            "ventilation_status": (
+                "FILTERED_OPEN" if request.baseline_aqi < _FILTERED_OPEN_AQI else "CIRCULATE"
+            ),
         },
         {
             "time_window": "15:30 - 18:30",
@@ -95,8 +97,6 @@ def _build_heuristic_routine(request: AirQualityDefenseRequest) -> RoutineSchedu
 
 async def generate_routine_schedule(request: AirQualityDefenseRequest) -> RoutineSchedule:
     """Generate optimized daily schedule mitigating particulate exposure."""
-    llm = get_llm_service()
-
     system_instruction = (
         "You are an expert environmental health epidemiologist and urban planning scientist. "
         "Analyze the user's city, current AQI, and lifestyle profile to create an hour-by-hour "
@@ -105,28 +105,12 @@ async def generate_routine_schedule(request: AirQualityDefenseRequest) -> Routin
         "disperses mid-day). Return strictly valid JSON matching the RoutineSchedule schema."
     )
 
-    prompt = build_sandboxed_prompt(
-        system_instructions="Formulate a daily air quality navigation schedule.",
-        user_parameters={
-            "city_or_region": request.city_or_region,
-            "baseline_aqi": request.baseline_aqi,
-            "lifestyle_vertical": request.lifestyle_vertical.value,
-            "household_profile": request.household_profile,
-            "daily_commute_mode": request.daily_commute_mode,
-            "vulnerabilities": ", ".join(request.vulnerabilities),
-        },
+    return await run_structured_engine(
+        engine_name="Routine engine",
+        system_instruction=system_instruction,
+        task_summary="Formulate a daily air quality navigation schedule.",
+        user_parameters=build_defense_parameters(request),
+        response_model=RoutineSchedule,
+        fallback_builder=_build_heuristic_routine,
+        request=request,
     )
-
-    try:
-        raw_response = await llm.generate(
-            prompt=prompt,
-            system_instruction=system_instruction,
-            json_mode=True,
-            temperature=0.2,
-            response_schema=RoutineSchedule,
-        )
-        parsed = json.loads(raw_response)
-        return RoutineSchedule(**parsed)
-    except Exception as exc:
-        logger.warning(f"Routine engine fallback activated due to: {exc}")
-        return _build_heuristic_routine(request)

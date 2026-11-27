@@ -3,7 +3,7 @@ Air quality defense endpoints for AeroPulse AI.
 Includes complete blueprint generation and modular component recalculations.
 """
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends
 
 from app.schemas.smog import (
     AirQualityDefenseRequest,
@@ -18,15 +18,9 @@ from app.services.emission_engine import generate_emission_alternatives
 from app.services.impact_engine import generate_impact_metrics
 from app.services.indoor_engine import generate_indoor_defense_plan
 from app.services.routine_engine import generate_routine_schedule
-from app.utils.rate_limiter import get_rate_limiter
+from app.utils.rate_limiter import rate_limit_dependency
 
 router = APIRouter(prefix="/defense", tags=["Air Quality Defense"])
-
-
-def rate_limit_dependency(request: Request) -> None:
-    """Enforce per-IP sliding window rate limiting."""
-    limiter = get_rate_limiter()
-    limiter.check_rate_limit(request)
 
 
 @router.post(
