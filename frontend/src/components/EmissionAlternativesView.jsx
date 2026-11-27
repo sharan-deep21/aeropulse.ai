@@ -1,4 +1,3 @@
-import React from 'react';
 import { ArrowRight, Leaf, Zap, Users2, ShieldCheck } from 'lucide-react';
 import GlassCard from './GlassCard';
 

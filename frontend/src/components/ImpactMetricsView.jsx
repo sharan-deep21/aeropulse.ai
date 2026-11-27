@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import { useEffect } from 'react';
 import confetti from 'canvas-confetti';
 import { Activity, ShieldCheck, Heart, Sparkles, Download, Trees } from 'lucide-react';
 import GlassCard from './GlassCard';

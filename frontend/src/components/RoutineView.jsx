@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Clock, ShieldAlert, Copy, Check, SunMedium, Car } from 'lucide-react';
 import GlassCard from './GlassCard';
 
@@ -111,18 +111,28 @@ export default function RoutineView({ routine, city, aqi }) {
                 Hour-by-Hour Exposure Mitigation Schedule
               </h3>
             </div>
-            <button
-              type="button"
-              onClick={handleCopy}
-              className="flex items-center gap-1.5 text-xs font-medium px-3.5 py-1.5 rounded-full border border-white/15 bg-white/[0.04] hover:bg-white/[0.1] text-white/85 transition-colors"
-            >
-              {copied ? (
-                <Check className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
-              ) : (
-                <Copy className="w-3.5 h-3.5 text-white/70" aria-hidden="true" />
-              )}
-              <span>{copied ? 'Copied' : 'Copy Schedule'}</span>
-            </button>
+            <div className="flex items-center gap-2">
+              <span className="sr-only" aria-live="polite">
+                {copied ? 'Defense schedule copied to clipboard.' : ''}
+              </span>
+              <button
+                type="button"
+                onClick={handleCopy}
+                aria-label={
+                  copied
+                    ? 'Defense schedule copied to clipboard'
+                    : 'Copy daily defense schedule to clipboard'
+                }
+                className="flex items-center gap-1.5 text-xs font-medium px-3.5 py-1.5 rounded-full border border-white/15 bg-white/[0.04] hover:bg-white/[0.1] text-white/85 transition-colors"
+              >
+                {copied ? (
+                  <Check className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
+                ) : (
+                  <Copy className="w-3.5 h-3.5 text-white/70" aria-hidden="true" />
+                )}
+                <span>{copied ? 'Copied' : 'Copy Schedule'}</span>
+              </button>
+            </div>
           </div>
 
           <div className="space-y-3.5">

@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
 
 /**
  * GlassCard — Minimalist Frosted Monochromatic Panel
@@ -14,17 +14,22 @@ export default function GlassCard({
   specular = true,
   tint = 'rgba(255, 255, 255, 0.038)',
   style = {},
-  onClick,
   ...props
 }) {
   const cardRef = useRef(null);
   const [mousePos, setMousePos] = useState({ x: 0, y: 0, hasMoved: false });
-  const [shouldReduceMotion, setShouldReduceMotion] = useState(false);
+  const [shouldReduceMotion, setShouldReduceMotion] = useState(
+    () =>
+      typeof window !== 'undefined' &&
+      Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+  );
 
   useEffect(() => {
-    if (typeof window === 'undefined' || !window.matchMedia) return;
+    if (typeof window === 'undefined' || !window.matchMedia) return undefined;
     const mediaMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-    setShouldReduceMotion(mediaMotion.matches);
+    const onChange = (e) => setShouldReduceMotion(e.matches);
+    mediaMotion.addEventListener?.('change', onChange);
+    return () => mediaMotion.removeEventListener?.('change', onChange);
   }, []);
 
   const handlePointerMove = useCallback(
@@ -32,9 +37,11 @@ export default function GlassCard({
       if (!interactive || shouldReduceMotion) return;
       const rect = cardRef.current?.getBoundingClientRect();
       if (!rect) return;
+      const rawX = Number.isFinite(e.clientX) ? e.clientX : rect.left;
+      const rawY = Number.isFinite(e.clientY) ? e.clientY : rect.top;
       setMousePos({
-        x: e.clientX - rect.left,
-        y: e.clientY - rect.top,
+        x: rawX - (rect.left || 0),
+        y: rawY - (rect.top || 0),
         hasMoved: true,
       });
     },
@@ -56,7 +63,6 @@ export default function GlassCard({
       className={`relative overflow-hidden ${className}`}
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
-      onClick={onClick}
       style={{
         position: 'relative',
         borderRadius: radius,

@@ -1,6 +1,7 @@
-import React, { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { AlertCircle, X, Zap, CheckCircle, RefreshCw } from 'lucide-react';
 import GlassCard from './GlassCard';
+import { fetchCrisisSimulation } from '../utils/defenseApi';
 
 const CRISIS_PRESETS = [
   'Sudden temperature inversion spike: AQI surged from 350 to 520, and the primary HEPA filter burned out.',
@@ -22,9 +23,16 @@ export default function WhatIfCrisisDrawer({ isOpen, onClose, city, aqi, apiBase
     }
   }, [crisisResult]);
 
-  if (!isOpen) return null;
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
 
-  const base = (apiBaseUrl || '').replace(/\/$/, '');
+  if (!isOpen) return null;
 
   const handleSimulate = async () => {
     if (!scenario.trim()) return;
@@ -32,21 +40,7 @@ export default function WhatIfCrisisDrawer({ isOpen, onClose, city, aqi, apiBase
     setError(null);
 
     try {
-      const response = await fetch(`${base}/api/advisor/crisis`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          city_or_region: city || 'Urban Metro Area',
-          baseline_aqi: parseInt(aqi, 10) || 300,
-          crisis_scenario: scenario.trim(),
-        }),
-      });
-
-      if (!response.ok) {
-        throw new Error(`Crisis evaluation failed with status ${response.status}`);
-      }
-
-      const data = await response.json();
+      const data = await fetchCrisisSimulation(apiBaseUrl, { city, aqi, scenario });
       setCrisisResult(data);
     } catch (err) {
       setError(err.message || 'Crisis simulation failed. Please try again.');
@@ -96,14 +90,22 @@ export default function WhatIfCrisisDrawer({ isOpen, onClose, city, aqi, apiBase
 
           {/* Presets */}
           <div>
-            <label className="block text-[11px] font-semibold text-white/65 uppercase tracking-wider mb-2.5">
+            <label
+              htmlFor="crisis-scenario-textarea"
+              className="block text-[11px] font-semibold text-white/65 uppercase tracking-wider mb-2.5"
+            >
               Select Or Describe Crisis Scenario
             </label>
-            <div className="space-y-2 mb-4">
+            <div
+              className="space-y-2 mb-4"
+              role="group"
+              aria-label="Emergency Crisis Scenario Presets"
+            >
               {CRISIS_PRESETS.map((p, i) => (
                 <button
                   key={i}
                   type="button"
+                  aria-pressed={scenario === p}
                   onClick={() => setScenario(p)}
                   className={`w-full text-left text-xs p-3 rounded-xl border transition-all ${
                     scenario === p
@@ -117,6 +119,7 @@ export default function WhatIfCrisisDrawer({ isOpen, onClose, city, aqi, apiBase
             </div>
 
             <textarea
+              id="crisis-scenario-textarea"
               value={scenario}
               onChange={(e) => setScenario(e.target.value)}
               rows={3}
@@ -144,7 +147,11 @@ export default function WhatIfCrisisDrawer({ isOpen, onClose, city, aqi, apiBase
 
           {/* Error Banner */}
           {error && (
-            <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs">
+            <div
+              role="alert"
+              aria-live="assertive"
+              className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs"
+            >
               {error}
             </div>
           )}

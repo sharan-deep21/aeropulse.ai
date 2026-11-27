@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Home, Wrench, Shield, Droplets, Fan, CheckCircle2 } from 'lucide-react';
 import GlassCard from './GlassCard';
 
@@ -23,9 +23,13 @@ export default function IndoorDefenseView({ indoorDefense }) {
       </GlassCard>
 
       {/* Monochrome Pill Sub-Tabs */}
-      <div className="analysis-tabs">
+      <div className="analysis-tabs" role="tablist" aria-label="Indoor Defense Protocols">
         <button
+          id="indoor-tab-rooms"
           type="button"
+          role="tab"
+          aria-selected={activeTab === 'rooms'}
+          aria-controls="indoor-panel-rooms"
           onClick={() => setActiveTab('rooms')}
           className={`analysis-tab-btn ${activeTab === 'rooms' ? 'active' : ''}`}
         >
@@ -34,7 +38,11 @@ export default function IndoorDefenseView({ indoorDefense }) {
         </button>
 
         <button
+          id="indoor-tab-diy"
           type="button"
+          role="tab"
+          aria-selected={activeTab === 'diy'}
+          aria-controls="indoor-panel-diy"
           onClick={() => setActiveTab('diy')}
           className={`analysis-tab-btn ${activeTab === 'diy' ? 'active' : ''}`}
         >
@@ -45,7 +53,12 @@ export default function IndoorDefenseView({ indoorDefense }) {
 
       {/* View 1: Room-by-Room Protocols */}
       {activeTab === 'rooms' && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div
+          id="indoor-panel-rooms"
+          role="tabpanel"
+          aria-labelledby="indoor-tab-rooms"
+          className="grid grid-cols-1 md:grid-cols-2 gap-4"
+        >
           {indoorDefense.room_protocols.map((room, idx) => (
             <GlassCard key={idx} radius={20}>
               <div className="p-5 space-y-4">
@@ -94,7 +107,12 @@ export default function IndoorDefenseView({ indoorDefense }) {
 
       {/* View 2: DIY Box Fan Cleaner Engineering */}
       {activeTab === 'diy' && (
-        <div className="space-y-4">
+        <div
+          id="indoor-panel-diy"
+          role="tabpanel"
+          aria-labelledby="indoor-tab-diy"
+          className="space-y-4"
+        >
           <GlassCard radius={24}>
             <div className="p-6">
               <div className="flex items-center gap-3 mb-4">

@@ -1,4 +1,3 @@
-import React from 'react';
 import { RotateCcw, ArrowRight, AlertTriangle, Download } from 'lucide-react';
 import GlobeOrb3D from './GlobeOrb3D';
 

@@ -1,4 +1,3 @@
-import React from 'react';
 import { Wind, ShieldCheck, Cpu, Activity, Sparkles } from 'lucide-react';
 import GlobeOrb3D from './GlobeOrb3D';
 
@@ -78,7 +77,14 @@ export default function ThinkingProgressPanel({
       </div>
 
       {/* Monochrome Hairline Progress Track */}
-      <div className="w-full h-[2px] bg-white/10 rounded-full overflow-hidden mb-3">
+      <div
+        role="progressbar"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(progress)}
+        aria-label="Defense blueprint generation progress"
+        className="w-full h-[2px] bg-white/10 rounded-full overflow-hidden mb-3"
+      >
         <div
           className="h-full bg-gradient-to-r from-white/40 to-white transition-all duration-500 ease-out shadow-[0_0_8px_rgba(255,255,255,0.65)]"
           style={{ width: `${Math.min(Math.max(progress, 8), 100)}%` }}
