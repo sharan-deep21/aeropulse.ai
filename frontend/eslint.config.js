@@ -48,6 +48,9 @@ export default [
     rules: {
       ...reactHooks.configs.recommended.rules,
       'react/prop-types': 'off',
+      'react/no-array-index-key': 'error',
+      complexity: ['error', 10],
+      'max-depth': ['error', 3],
       'no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
     },
   },

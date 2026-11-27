@@ -6,7 +6,7 @@ AeroPulse AI is structured as a decoupled, multi-tier distributed architecture e
 
 ```mermaid
 flowchart TD
-    Client["React 18 + Three.js UI<br/>(Vercel SPA)"] -->|HTTPS / JSON| Gateway["FastAPI Web Layer<br/>(Render / Python 3.11)"]
+    Client["React 18 + Canvas 2D UI<br/>(Vercel SPA)"] -->|HTTPS / JSON| Gateway["FastAPI Web Layer<br/>(Render / Python 3.11)"]
     Gateway --> RateLimit["Token-Bucket Rate Limiter"]
     RateLimit --> Orchestrator["Defense Orchestrator<br/>(asyncio.gather)"]
     
@@ -18,10 +18,11 @@ flowchart TD
     end
 
     subgraph Resilience["Enterprise LLM Layer"]
-        EngineRoutine --> LLM["LLMService Wrapper"]
-        EngineIndoor --> LLM
-        EngineEmission --> LLM
-        EngineImpact --> LLM
+        EngineRoutine --> Runner["Shared engine_runner Pipeline"]
+        EngineIndoor --> Runner
+        EngineEmission --> Runner
+        EngineImpact --> Runner
+        Runner --> LLM["LLMService Wrapper"]
         
         LLM --> Cache["SHA-256 In-Memory Cache"]
         LLM --> Sandbox["XML Delimiter Sanitizer"]
@@ -52,7 +53,7 @@ flowchart TD
    - If Google Gemini experiences latency spikes or network timeouts, each domain engine catches the exception and falls back to a deterministic heuristic model without crashing the request.
    - Identical prompts are served directly from an in-memory SHA-256 cache with a 10-minute TTL.
 5. **Client Presentation & State Transitions**:
-   - The React frontend handles the iOS-style unlock transition, smoothly centering and enlarging the Three.js particle globe during agent reasoning, and then transitioning into the multi-tab workspace upon completion.
+   - The React frontend reveals the multi-tab workspace cleanly with spring motion, enlarging the interactive 2D Canvas particle globe during multi-stage agent telemetry before displaying the synthesized tabs.
 
 ---
 

@@ -39,7 +39,7 @@
 }
 
 /* =====================================================================
-   1. Floating Frosted Pill Navbar (Lease Clarity Architecture)
+   1. Floating Frosted Pill Navbar
    ===================================================================== */
 .navbar-wrapper {
   position: fixed;
@@ -208,7 +208,7 @@
 }
 
 /* =====================================================================
-   2. Editorial Hero Lockup & Trust Pills (Lease Clarity + Monochrome)
+   2. Editorial Hero Lockup & Trust Pills
    ===================================================================== */
 .hero-experience {
   position: relative;
@@ -274,37 +274,12 @@
 }
 
 /* =====================================================================
-   3. Frosted Substrates, Capsules & Tabs (Pure Specular White Sheen)
+   3. Floating Pill Tab Bar (Pure Specular White Sheen)
    ===================================================================== */
-.frosted-capsule {
-  backdrop-filter: blur(24px) saturate(165%);
-  -webkit-backdrop-filter: blur(24px) saturate(165%);
-  background: rgba(14, 14, 18, 0.68);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: 0 20px 56px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.14);
-}
-
-.frosted-card {
-  backdrop-filter: blur(20px) saturate(150%);
-  -webkit-backdrop-filter: blur(20px) saturate(150%);
-  background: rgba(255, 255, 255, 0.035);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: 0 14px 38px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.1);
-  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.25s ease, box-shadow 0.25s ease, background 0.25s ease;
-}
-
-.frosted-card:hover {
-  border-color: rgba(255, 255, 255, 0.22);
-  background: rgba(255, 255, 255, 0.055);
-  transform: translateY(-2px);
-  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.18);
-}
-
 .document-workspace {
   scroll-margin-top: 88px;
 }
 
-/* Floating Pill Tab Bar (Lease Clarity Style) */
 .analysis-tabs {
   display: inline-flex;
   flex-wrap: wrap;

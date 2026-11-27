@@ -28,9 +28,9 @@ export default function EmissionAlternativesView({ emissionAlternatives }) {
           </h4>
 
           <div className="space-y-3.5">
-            {emissionAlternatives.personal_transport_alternatives.map((item, idx) => (
+            {emissionAlternatives.personal_transport_alternatives.map((item) => (
               <div
-                key={idx}
+                key={item.category}
                 className="p-4 rounded-2xl bg-white/[0.025] border border-white/[0.08] hover:border-white/20 hover:bg-white/[0.045] transition-all duration-200"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
@@ -82,8 +82,8 @@ export default function EmissionAlternativesView({ emissionAlternatives }) {
               <h4 className="text-xs font-bold uppercase tracking-wider">Peak-Load Grid Decongestion</h4>
             </div>
             <ul className="space-y-2.5 text-xs text-white/75">
-              {emissionAlternatives.energy_conservation_actions.map((act, i) => (
-                <li key={i} className="flex items-start gap-2.5">
+              {emissionAlternatives.energy_conservation_actions.map((act) => (
+                <li key={act} className="flex items-start gap-2.5">
                   <span className="w-1.5 h-1.5 rounded-full bg-amber-400 mt-1.5 shrink-0" aria-hidden="true" />
                   <span className="leading-relaxed">{act}</span>
                 </li>

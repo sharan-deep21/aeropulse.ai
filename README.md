@@ -25,7 +25,7 @@ AeroPulse AI is an enterprise-grade, GenAI-driven atmospheric navigation and smo
    Simulates abrupt atmospheric surges (+150 AQI spikes), power brownouts, and primary filter burnouts, delivering instant operational pivots and emergency action checklists.
 
 6. **Interactive 3D Atmospheric Particle Globe Orb**  
-   WebGL particle system built with Three.js that dynamically reacts to user keystrokes, lifestyle contexts, and multi-stage agent reasoning telemetry (`scanning` &rarr; `modeling` &rarr; `purifying` &rarr; `quantifying` &rarr; `synthesizing`).
+   Custom HTML5 2D Canvas Fibonacci particle globe (`GlobeOrb3D`) paired with a reactive ambient particle wave field (`OrbFlowBackground`) that dynamically responds to keystrokes, lifestyle contexts, and multi-stage agent reasoning telemetry (`scanning` &rarr; `modeling` &rarr; `purifying` &rarr; `quantifying` &rarr; `synthesizing`), with built-in `prefers-reduced-motion` support.
 
 ---
 
@@ -45,10 +45,10 @@ AeroPulse AI is an enterprise-grade, GenAI-driven atmospheric navigation and smo
 
 - **Backend Framework**: Python 3.11 + FastAPI with Pydantic V2 schemas
 - **AI Engine**: Google Gemini 3.1 Flash-Lite via Google GenAI SDK (`google-genai`)
-- **Resilience**: In-memory SHA-256 prompt caching, sliding token-bucket rate limiter, 3-tier exponential backoff, and deterministic heuristic fallback engines
+- **Resilience**: Shared structured engine pipeline (`engine_runner.py`), in-memory SHA-256 prompt caching, sliding token-bucket rate limiter, 3-tier exponential backoff, and deterministic heuristic fallbacks
 - **Frontend Framework**: React 18 + Vite 6 + Tailwind CSS
-- **Visualization**: Three.js WebGL particle globe orb with performance-optimized frame loops
-- **Quality Assurance**: Pytest (100% pass rate, 94% code coverage), Vitest (100% pass rate)
+- **Visualization**: Custom 2D HTML5 Canvas particle globe (`GlobeOrb3D`) & orbital flow canvas (`OrbFlowBackground`) with `prefers-reduced-motion` support
+- **Quality Assurance & CI**: Ruff (strict formatting + complexity rules), Pytest (`>= 98%` statement coverage), ESLint 9 + `jsx-a11y`, Vitest + Testing Library, and GitHub Actions CI
 
 ---
 
@@ -56,26 +56,29 @@ AeroPulse AI is an enterprise-grade, GenAI-driven atmospheric navigation and smo
 
 ```
 aeropulse-ai/
+├── .github/workflows/ci.yml       # Automated backend & frontend CI pipeline
 ├── backend/
 │   ├── app/
 │   │   ├── config.py              # Pydantic Settings singleton with CORS
-│   │   ├── main.py                # FastAPI factory, GZip middleware, CORS
+│   │   ├── main.py                # FastAPI factory, security headers, GZip, CORS
 │   │   ├── routes/                # Defense, Advisor, and Health routers
 │   │   ├── schemas/               # Strict Pydantic V2 request & response models
-│   │   ├── services/              # GenAI service, orchestrator, and domain engines
+│   │   ├── services/              # Shared runner, GenAI wrapper, orchestrator & domain engines
 │   │   └── utils/                 # Token-bucket rate limiter, prompt security
 │   └── requirements.txt
 ├── frontend/
 │   ├── src/
-│   │   ├── components/            # GlobeOrb3D, ThinkingProgress, Views
-│   │   ├── test/                  # Comprehensive Vitest test suite
-│   │   ├── App.jsx                # iOS-style unlock state orchestration
-│   │   ├── App.css                # Radiant platinum styling
+│   │   ├── components/            # GlobeOrb3D, BlueprintWorkspace, Input, Views
+│   │   ├── utils/                 # Canvas math/renderers, defense API helpers, state hook
+│   │   ├── test/                  # Vitest + WCAG accessibility test suite
+│   │   ├── App.jsx                # Application shell and layout
+│   │   ├── App.css                # Monochrome styling system
 │   │   └── main.jsx
+│   ├── eslint.config.js           # ESLint 9 + react-hooks + jsx-a11y + complexity rules
 │   ├── package.json
 │   ├── tailwind.config.js
 │   └── vite.config.js
-├── tests/                         # Pytest test suite (22 unit & integration tests)
+├── tests/                         # Pytest suite (unit, security, integration)
 ├── pyproject.toml
 ├── render.yaml                    # Render Web Service blueprint
 └── vercel.json                    # Vercel SPA configuration
@@ -122,14 +125,15 @@ The interface will be live at `http://localhost:5173`.
 # Run pytest with code coverage
 pytest --cov=backend/app --cov-report=term-missing
 ```
-*Result: 22 passed in 35s with 94% statement coverage and zero warnings.*
+*Result: 32 passed with >= 98% statement coverage and zero warnings.*
 
 ### Frontend Test Suite
 ```bash
 cd frontend
+npm run lint
 npm test
 ```
-*Result: 17 passed across 6 test suites with zero errors.*
+*Result: 0 ESLint errors/warnings (`jsx-a11y` + complexity rules); 28 passed across 8 Vitest suites.*
 
 ---
 

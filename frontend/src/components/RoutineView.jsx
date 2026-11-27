@@ -136,11 +136,11 @@ export default function RoutineView({ routine, city, aqi }) {
           </div>
 
           <div className="space-y-3.5">
-            {routine.daily_routine_timeline.map((slot, idx) => {
+            {routine.daily_routine_timeline.map((slot) => {
               const riskStyle = getRiskBadge(slot.exposure_risk);
               return (
                 <div
-                  key={idx}
+                  key={`${slot.time_window}-${slot.activity_type}`}
                   className={`p-4 rounded-2xl bg-white/[0.025] border border-white/[0.08] border-l-[3px] ${riskStyle.border} hover:bg-white/[0.05] hover:border-white/20 transition-all duration-200`}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2 mb-2">

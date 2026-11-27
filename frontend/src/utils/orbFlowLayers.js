@@ -34,122 +34,159 @@ export function isInteractiveTarget(target) {
   );
 }
 
+function addPointerForce(p, state, config, mousePull) {
+  if (!config.enableMouseInteraction || !state.mouseActive || config.attractRadius <= 0) {
+    return [0, 0];
+  }
+  const mdx = state.mouseX - p.x;
+  const mdy = state.mouseY - p.y;
+  const mDist = Math.hypot(mdx, mdy);
+  if (mDist >= config.attractRadius || mDist <= 0.5) return [0, 0];
+  const f = 1 - mDist / config.attractRadius;
+  return [(mdx / mDist) * f * mousePull, (mdy / mDist) * f * mousePull];
+}
+
+function addBurstForce(p, bursts, pushRadius, clickPush) {
+  let fx = 0;
+  let fy = 0;
+  for (const burst of bursts) {
+    const bdx = p.x - burst.x;
+    const bdy = p.y - burst.y;
+    const bDist = Math.hypot(bdx, bdy);
+    if (bDist < pushRadius && bDist > 0.5) {
+      const pf = (1 - bDist / pushRadius) * clickPush * burst.life;
+      fx += (bdx / bDist) * pf;
+      fy += (bdy / bDist) * pf;
+    }
+  }
+  return [fx, fy];
+}
+
+function updateParticlePosition(p, state, config, time, deltaTime, forces) {
+  const { centerX, centerY, deflR, speedMul, amp1, amp2, amp3, outPush, swirlF, mousePull, clickPush } = forces;
+  const dx = p.x - centerX;
+  const dy = p.y - centerY;
+  const dist = Math.hypot(dx, dy);
+
+  let vx =
+    amp1 * Math.sin(0.01 * dx + 0.12 * speedMul * time) * Math.cos(0.01 * dy) +
+    amp2 * Math.cos(0.015 * dy - 0.09 * speedMul * time) * Math.sin(0.015 * dx) +
+    amp3 * Math.cos(0.004 * dy + 0.06 * speedMul * time) * Math.sin(0.004 * dx);
+  let vy =
+    -14 * speedMul -
+    amp1 * Math.cos(0.01 * dx + 0.12 * speedMul * time) * Math.sin(0.01 * dy) -
+    amp2 * Math.sin(0.015 * dy - 0.09 * speedMul * time) * Math.cos(0.015 * dx);
+
+  if (dist > 0.5 && dist < deflR) {
+    const force = 1 - dist / deflR;
+    const nx = dx / dist;
+    const ny = dy / dist;
+    vx += nx * force * outPush - ny * force * swirlF;
+    vy += ny * force * outPush + nx * force * swirlF;
+  }
+
+  const [mx, my] = addPointerForce(p, state, config, mousePull);
+  vx += mx;
+  vy += my;
+
+  if (config.enableClickEffects && config.pushRadius > 0) {
+    const [bx, by] = addBurstForce(p, state.bursts, config.pushRadius, clickPush);
+    vx += bx;
+    vy += by;
+  }
+
+  p.x += (vx + Math.sin(time * 0.7 + p.phase) * 2.1 * speedMul) * deltaTime;
+  p.y += (vy + Math.cos(time * 0.6 + p.phase * 1.3) * 2.1 * speedMul) * deltaTime;
+
+  if (p.y > state.height + 40) {
+    p.y = -35;
+    p.x = Math.random() * state.width;
+  } else if (p.y < -40) {
+    p.y = state.height + 25;
+  }
+  if (p.x < -40) p.x = state.width + 25;
+  else if (p.x > state.width + 40) p.x = -25;
+}
+
 export function drawParticles(ctx, state, config, time, deltaTime, flowRgb) {
-  const { width, height, particles, mouseX, mouseY, mouseActive, bursts } = state;
-  const centerX = width / 2;
-  const centerY = height * 0.36;
-  const pSize = config.particleSize;
+  const centerX = state.width / 2;
+  const centerY = state.height * 0.36;
   const fadeStart = config.orbRadiusPx * 1.2;
   const fadeEnd = config.orbRadiusPx * 0.85;
-
   const speedMul = config.floatSpeed;
   const ampMul = config.floatAmplitude / 6;
-  const baseUp = 14 * speedMul;
-  const amp1 = 9 * ampMul * speedMul;
-  const amp2 = 7 * ampMul * speedMul;
-  const amp3 = 3 * (config.driftAmplitude / 0.12) * speedMul;
-  const deflR = config.orbRadiusPx * 1.55;
-  const outPush = 42 * speedMul;
-  const swirlF = 34 * speedMul;
-  const mousePull = 62 * speedMul;
-  const clickPush = mousePull * 2.2;
+  const forces = {
+    centerX,
+    centerY,
+    deflR: config.orbRadiusPx * 1.55,
+    speedMul,
+    amp1: 9 * ampMul * speedMul,
+    amp2: 7 * ampMul * speedMul,
+    amp3: 3 * (config.driftAmplitude / 0.12) * speedMul,
+    outPush: 42 * speedMul,
+    swirlF: 34 * speedMul,
+    mousePull: 62 * speedMul,
+    clickPush: 62 * speedMul * 2.2,
+  };
 
-  for (const p of particles) {
-    const dx = p.x - centerX;
-    const dy = p.y - centerY;
-    const dist = Math.hypot(dx, dy);
-
-    let vx = 0;
-    let vy = -baseUp;
-
-    vx += amp1 * Math.sin(0.01 * dx + 0.12 * speedMul * time) * Math.cos(0.01 * dy);
-    vy -= amp1 * Math.cos(0.01 * dx + 0.12 * speedMul * time) * Math.sin(0.01 * dy);
-    vx += amp2 * Math.cos(0.015 * dy - 0.09 * speedMul * time) * Math.sin(0.015 * dx);
-    vy -= amp2 * Math.sin(0.015 * dy - 0.09 * speedMul * time) * Math.cos(0.015 * dx);
-    vx += amp3 * Math.cos(0.004 * dy + 0.06 * speedMul * time) * Math.sin(0.004 * dx);
-
-    if (dist > 0.5 && dist < deflR) {
-      const force = 1 - dist / deflR;
-      const nx = dx / dist;
-      const ny = dy / dist;
-      vx += nx * force * outPush - ny * force * swirlF;
-      vy += ny * force * outPush + nx * force * swirlF;
-    }
-
-    if (config.enableMouseInteraction && mouseActive && config.attractRadius > 0) {
-      const mdx = mouseX - p.x;
-      const mdy = mouseY - p.y;
-      const mDist = Math.hypot(mdx, mdy);
-      if (mDist < config.attractRadius && mDist > 0.5) {
-        const f = 1 - mDist / config.attractRadius;
-        vx += (mdx / mDist) * f * mousePull;
-        vy += (mdy / mDist) * f * mousePull;
-      }
-    }
-
-    if (config.enableClickEffects && config.pushRadius > 0) {
-      for (const burst of bursts) {
-        const bdx = p.x - burst.x;
-        const bdy = p.y - burst.y;
-        const bDist = Math.hypot(bdx, bdy);
-        if (bDist < config.pushRadius && bDist > 0.5) {
-          const f = 1 - bDist / config.pushRadius;
-          const pf = f * clickPush * burst.life;
-          vx += (bdx / bDist) * pf;
-          vy += (bdy / bDist) * pf;
-        }
-      }
-    }
-
-    vx += Math.sin(time * 0.7 + p.phase) * 2.1 * speedMul;
-    vy += Math.cos(time * 0.6 + p.phase * 1.3) * 2.1 * speedMul;
-
-    p.x += vx * deltaTime;
-    p.y += vy * deltaTime;
-
-    if (p.y > height + 40) {
-      p.y = -35;
-      p.x = Math.random() * width;
-    } else if (p.y < -40) {
-      p.y = height + 25;
-    }
-    if (p.x < -40) p.x = width + 25;
-    else if (p.x > width + 40) p.x = -25;
-
+  for (const p of state.particles) {
+    updateParticlePosition(p, state, config, time, deltaTime, forces);
     const finalDist = Math.hypot(p.x - centerX, p.y - centerY);
-    let opacity = 1;
-    if (finalDist < fadeStart) {
-      opacity = clamp((finalDist - fadeEnd) / (fadeStart - fadeEnd), 0, 1);
-    }
+    const opacity =
+      finalDist < fadeStart ? clamp((finalDist - fadeEnd) / (fadeStart - fadeEnd), 0, 1) : 1;
     if (opacity <= 0.02) continue;
 
     ctx.beginPath();
-    ctx.arc(p.x, p.y, pSize * 1.3, 0, Math.PI * 2);
+    ctx.arc(p.x, p.y, config.particleSize * 1.3, 0, Math.PI * 2);
     ctx.fillStyle = `rgba(${flowRgb[0]}, ${flowRgb[1]}, ${flowRgb[2]}, ${(0.08 * opacity).toFixed(3)})`;
     ctx.fill();
 
     ctx.beginPath();
-    ctx.arc(p.x, p.y, pSize * 0.48, 0, Math.PI * 2);
+    ctx.arc(p.x, p.y, config.particleSize * 0.48, 0, Math.PI * 2);
     ctx.fillStyle = `rgba(${flowRgb[0]}, ${flowRgb[1]}, ${flowRgb[2]}, ${(0.45 * opacity).toFixed(3)})`;
     ctx.fill();
   }
 }
 
+function applyPokeDisplacement(lx, ly, lz, lat, ang, sinLat, time, pokes, pokeDur, pokeAmp) {
+  const pokeDecayT = Math.max(0.15, pokeDur * 0.32);
+  let nextX = lx;
+  let nextY = ly;
+  let nextZ = lz;
+
+  for (const poke of pokes) {
+    const age = time - poke.startedAt;
+    if (age < 0 || age > pokeDur) continue;
+    let dlng = ang - poke.longitude;
+    dlng -= Math.PI * 2 * Math.round(dlng / (Math.PI * 2));
+    const d = Math.hypot(lat - poke.latitude, dlng * sinLat);
+    const disp =
+      pokeAmp *
+      poke.strength *
+      Math.sin(d * 3.5 - age * 9) *
+      Math.exp(-age / pokeDecayT) *
+      Math.exp(-d / 0.7);
+    const scale = 1 + disp / SPHERE_RADIUS;
+    nextX *= scale;
+    nextY *= scale;
+    nextZ *= scale;
+  }
+  return [nextX, nextY, nextZ];
+}
+
 export function drawOrbWaveFilaments(ctx, state, config, time, orbRgb) {
   if (!config.showCenterField) return;
-  const { width, height, pokes } = state;
-  const centerX = width / 2;
-  const centerY = height * 0.36;
+  const centerX = state.width / 2;
+  const centerY = state.height * 0.36;
   const orbScale = config.orbRadiusPx / SPHERE_RADIUS;
   const rotation = time * config.orbRotationSpeed;
   const cosR = Math.cos(rotation);
   const sinR = Math.sin(rotation);
-  const pokeDur = config.pokeDuration;
-  const pokeDecayT = Math.max(0.15, pokeDur * 0.32);
   const pokeAmp = (config.pokeAmplitudePx * SPHERE_RADIUS) / Math.max(50, config.orbRadiusPx);
+  const hasPokes = config.enablePokeEffects && state.pokes.length > 0;
 
   for (let l = 0; l < config.numLatitudeLines; l += 1) {
-    const progress = ((time * config.orbPoleSpeed + l / config.numLatitudeLines) % 1 + 1) % 1;
+    const progress = (((time * config.orbPoleSpeed + l / config.numLatitudeLines) % 1) + 1) % 1;
     const lat = progress * Math.PI;
     const sinLat = Math.sin(lat);
     if (sinLat < 0.04) continue;
@@ -162,30 +199,21 @@ export function drawOrbWaveFilaments(ctx, state, config, time, orbRgb) {
 
     for (let seg = 0; seg <= SPHERE_SEGMENTS; seg += 1) {
       const ang = (seg / SPHERE_SEGMENTS) * Math.PI * 2;
-      let lx = Math.cos(ang) * circR;
-      let ly = baseY;
-      let lz = Math.sin(ang) * circR;
-
-      if (config.enablePokeEffects && pokes.length > 0) {
-        for (const poke of pokes) {
-          const age = time - poke.startedAt;
-          if (age < 0 || age > pokeDur) continue;
-          let dlng = ang - poke.longitude;
-          dlng -= Math.PI * 2 * Math.round(dlng / (Math.PI * 2));
-          const d = Math.hypot(lat - poke.latitude, dlng * sinLat);
-          const disp =
-            pokeAmp *
-            poke.strength *
-            Math.sin(d * 3.5 - age * 9) *
-            Math.exp(-age / pokeDecayT) *
-            Math.exp(-d / 0.7);
-          const s = 1 + disp / SPHERE_RADIUS;
-          lx *= s;
-          ly *= s;
-          lz *= s;
-        }
+      let [lx, ly, lz] = [Math.cos(ang) * circR, baseY, Math.sin(ang) * circR];
+      if (hasPokes) {
+        [lx, ly, lz] = applyPokeDisplacement(
+          lx,
+          ly,
+          lz,
+          lat,
+          ang,
+          sinLat,
+          time,
+          state.pokes,
+          config.pokeDuration,
+          pokeAmp
+        );
       }
-
       const rx = lx * cosR + lz * sinR;
       const rz = -lx * sinR + lz * cosR;
       const persp = CAMERA_Z / (CAMERA_Z - rz);

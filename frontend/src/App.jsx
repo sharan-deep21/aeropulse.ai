@@ -12,6 +12,24 @@ import { API_BASE } from './utils/defenseApi';
 import { useDefenseBlueprint } from './utils/useDefenseBlueprint';
 import './App.css';
 
+function buildBackgroundProps(blueprint, isLoading, isTyping) {
+  const hasBlueprint = Boolean(blueprint);
+  const floatSpeed = isLoading ? 2.1 : isTyping ? 1.55 : 1.05;
+  const orbRotationSpeed = isLoading ? 0.34 : isTyping ? 0.22 : 0.14;
+  return {
+    orbColor: '#ffffff',
+    flowColor: '#d4d4d8',
+    orbRadiusPx: hasBlueprint ? 110 : 155,
+    numLatitudeLines: hasBlueprint ? 0 : 12,
+    numFlowLines: hasBlueprint ? 26 : 52,
+    particlesPerLine: 4,
+    attractRadius: 150,
+    floatSpeed,
+    orbRotationSpeed,
+    showCenterField: !hasBlueprint,
+  };
+}
+
 export default function App() {
   const {
     city,
@@ -56,18 +74,7 @@ export default function App() {
       <InteractiveGradientBackground />
 
       {/* Layer 2: Flowing Atmospheric Particle Field & Click Shockwaves */}
-      <OrbFlowBackground
-        orbColor="#ffffff"
-        flowColor="#d4d4d8"
-        orbRadiusPx={blueprint ? 110 : 155}
-        numLatitudeLines={blueprint ? 0 : 12}
-        numFlowLines={blueprint ? 26 : 52}
-        particlesPerLine={4}
-        attractRadius={150}
-        floatSpeed={isLoading ? 2.1 : isTyping ? 1.55 : 1.05}
-        orbRotationSpeed={isLoading ? 0.34 : isTyping ? 0.22 : 0.14}
-        showCenterField={!blueprint}
-      />
+      <OrbFlowBackground {...buildBackgroundProps(blueprint, isLoading, isTyping)} />
 
       {/* Floating Frosted Pill Navbar */}
       <Navbar
@@ -115,7 +122,7 @@ export default function App() {
                       Autonomous Urban Air Quality &amp; Smog Defense Orchestrator. Empowering families and communities across severe winter inversions.
                     </p>
 
-                    {/* Lease Clarity Glass Trust Pills */}
+                    {/* Aerospace Defense Capability Pills */}
                     <div className="trust-pills-row">
                       <span className="trust-pill">
                         <Wind className="w-3.5 h-3.5 text-white/80" aria-hidden="true" />

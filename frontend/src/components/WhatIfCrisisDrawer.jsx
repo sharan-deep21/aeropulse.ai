@@ -101,9 +101,9 @@ export default function WhatIfCrisisDrawer({ isOpen, onClose, city, aqi, apiBase
               role="group"
               aria-label="Emergency Crisis Scenario Presets"
             >
-              {CRISIS_PRESETS.map((p, i) => (
+              {CRISIS_PRESETS.map((p) => (
                 <button
-                  key={i}
+                  key={p}
                   type="button"
                   aria-pressed={scenario === p}
                   onClick={() => setScenario(p)}
@@ -177,9 +177,9 @@ export default function WhatIfCrisisDrawer({ isOpen, onClose, city, aqi, apiBase
                   Immediate Emergency Actions (First 15 Minutes)
                 </span>
                 <ul className="space-y-2 text-xs text-white/80">
-                  {crisisResult.immediate_emergency_actions.map((act, i) => (
+                  {crisisResult.immediate_emergency_actions.map((act) => (
                     <li
-                      key={i}
+                      key={act}
                       className="flex items-start gap-2.5 bg-white/[0.03] p-2.5 rounded-xl border border-rose-500/20"
                     >
                       <CheckCircle className="w-3.5 h-3.5 text-rose-400 shrink-0 mt-0.5" aria-hidden="true" />

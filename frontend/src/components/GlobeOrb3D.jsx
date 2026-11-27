@@ -2,20 +2,31 @@ import { useRef, useEffect, useCallback, useMemo } from 'react';
 import { buildGlobeGeometry } from '../utils/globeMath';
 import { renderGlobeFrame } from '../utils/globeRenderer';
 
+function readLocalCoords(canvas, clientX, clientY) {
+  const rect = canvas?.getBoundingClientRect();
+  if (!rect) return { lx: 0, ly: 0 };
+  return { lx: clientX - rect.left, ly: clientY - rect.top };
+}
+
+const DEFAULT_GLOBE_PROPS = {
+  size: 280,
+  isTyping: false,
+  isShifting: false,
+  thinkingStage: null,
+  selectedCity: 'Delhi-NCR, India',
+  aqi: 425,
+  isInteractive: true,
+  isHero: false,
+};
+
 /**
  * GlobeOrb3D — Kinetic Interactive 3D Particle Formation Sphere
  */
-export default function GlobeOrb3D({
-  size = 280,
-  isTyping = false,
-  isShifting = false,
-  thinkingStage = null,
-  selectedCity = 'Delhi-NCR, India',
-  aqi = 425,
-  isInteractive = true,
-  isHero = false,
-  onOrbClick,
-}) {
+export default function GlobeOrb3D({ onOrbClick, ...rawProps }) {
+  const { size, isTyping, isShifting, thinkingStage, selectedCity, aqi, isInteractive, isHero } = {
+    ...DEFAULT_GLOBE_PROPS,
+    ...rawProps,
+  };
   const canvasRef = useRef(null);
   const rotYRef = useRef(0.65);
   const rotXRef = useRef(0.28);
@@ -70,10 +81,9 @@ export default function GlobeOrb3D({
   const geometry = useMemo(() => buildGlobeGeometry(isCompact), [isCompact]);
 
   useEffect(() => {
-    if (isShifting || thinkingStage) {
-      pulseWavesRef.current.push({ radius: 0.72, alpha: 0.9 });
-      if (pulseWavesRef.current.length > 5) pulseWavesRef.current.shift();
-    }
+    if (!isShifting && !thinkingStage) return;
+    pulseWavesRef.current.push({ radius: 0.72, alpha: 0.9 });
+    if (pulseWavesRef.current.length > 5) pulseWavesRef.current.shift();
   }, [isShifting, thinkingStage, selectedCity]);
 
   useEffect(() => {
@@ -91,9 +101,9 @@ export default function GlobeOrb3D({
       pulseWavesRef,
     };
 
-    const reducedMotion =
-      typeof window !== 'undefined' &&
-      Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+    const reducedMotion = Boolean(
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    );
 
     if (reducedMotion) {
       renderGlobeFrame(canvas, geometry, refs, true);
@@ -106,28 +116,20 @@ export default function GlobeOrb3D({
       frameId = window.requestAnimationFrame(tick);
     };
     frameId = window.requestAnimationFrame(tick);
-
     return () => window.cancelAnimationFrame(frameId);
   }, [geometry]);
 
-  const getLocalCoords = (e) => {
-    const rect = canvasRef.current?.getBoundingClientRect();
-    if (!rect) return { lx: 0, ly: 0 };
-    return {
-      lx: e.clientX - rect.left,
-      ly: e.clientY - rect.top,
-    };
-  };
-
   const handlePointerEnter = useCallback((e) => {
     if (!stateRef.current.isInteractive) return;
-    const { lx, ly } = getLocalCoords(e);
-    hoverRef.current.inside = true;
-    hoverRef.current.x = lx;
-    hoverRef.current.y = ly;
-    hoverRef.current.smoothX = lx;
-    hoverRef.current.smoothY = ly;
-    hoverRef.current.targetBlend = 1;
+    const { lx, ly } = readLocalCoords(canvasRef.current, e.clientX, e.clientY);
+    Object.assign(hoverRef.current, {
+      inside: true,
+      x: lx,
+      y: ly,
+      smoothX: lx,
+      smoothY: ly,
+      targetBlend: 1,
+    });
   }, []);
 
   const handlePointerLeave = useCallback(() => {
@@ -138,12 +140,8 @@ export default function GlobeOrb3D({
 
   const handlePointerDown = useCallback((e) => {
     if (!stateRef.current.isInteractive) return;
-    const { lx, ly } = getLocalCoords(e);
-    hoverRef.current.inside = true;
-    hoverRef.current.x = lx;
-    hoverRef.current.y = ly;
-    hoverRef.current.targetBlend = 1;
-
+    const { lx, ly } = readLocalCoords(canvasRef.current, e.clientX, e.clientY);
+    Object.assign(hoverRef.current, { inside: true, x: lx, y: ly, targetBlend: 1 });
     dragRef.current = {
       active: true,
       startX: e.clientX,
@@ -152,28 +150,20 @@ export default function GlobeOrb3D({
       startRotX: rotXRef.current,
       moved: false,
     };
-    try {
-      e.target.setPointerCapture?.(e.pointerId);
-    } catch {
-      // Ignore in test harness
-    }
+    e.target.setPointerCapture?.(e.pointerId);
   }, []);
 
   const handlePointerMove = useCallback((e) => {
     if (!stateRef.current.isInteractive) return;
-    const { lx, ly } = getLocalCoords(e);
+    const { lx, ly } = readLocalCoords(canvasRef.current, e.clientX, e.clientY);
     const hover = hoverRef.current;
 
     hover.vx = lx - hover.x;
     hover.vy = ly - hover.y;
-    hover.x = lx;
-    hover.y = ly;
-    hover.inside = true;
-    hover.targetBlend = 1;
+    Object.assign(hover, { x: lx, y: ly, inside: true, targetBlend: 1 });
 
-    const speed = Math.hypot(hover.vx, hover.vy);
     const now = performance.now();
-    if (speed > 4.5 && now - hover.lastWakeAt > 90) {
+    if (Math.hypot(hover.vx, hover.vy) > 4.5 && now - hover.lastWakeAt > 90) {
       hover.lastWakeAt = now;
       cursorRipplesRef.current.push({ x: lx, y: ly, r: 4, alpha: 0.42 });
       if (cursorRipplesRef.current.length > 8) cursorRipplesRef.current.shift();
@@ -192,9 +182,11 @@ export default function GlobeOrb3D({
     dragRef.current.active = false;
     if (wasClick && stateRef.current.isInteractive) {
       pulseWavesRef.current.push({ radius: 0.72, alpha: 0.95 });
-      if (onOrbClick) onOrbClick();
+      onOrbClick?.();
     }
   }, [onOrbClick]);
+
+  const modeLabel = thinkingStage ? ` in ${thinkingStage} mode` : '';
 
   return (
     <div
@@ -212,9 +204,7 @@ export default function GlobeOrb3D({
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerLeave}
         role="img"
-        aria-label={`Interactive 3D Atmospheric Particle Globe${
-          thinkingStage ? ` in ${thinkingStage} mode` : ''
-        }`}
+        aria-label={`Interactive 3D Atmospheric Particle Globe${modeLabel}`}
         className={`block w-full h-full ${
           isInteractive ? 'cursor-pointer active:cursor-grabbing' : ''
         }`}

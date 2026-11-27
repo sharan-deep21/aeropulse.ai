@@ -60,7 +60,7 @@ export default function IndoorDefenseView({ indoorDefense }) {
           className="grid grid-cols-1 md:grid-cols-2 gap-4"
         >
           {indoorDefense.room_protocols.map((room, idx) => (
-            <GlassCard key={idx} radius={20}>
+            <GlassCard key={room.room_name} radius={20}>
               <div className="p-5 space-y-4">
                 <div className="flex items-center justify-between border-b border-white/[0.08] pb-3">
                   <div className="flex items-center gap-2.5">
